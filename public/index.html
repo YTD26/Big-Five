@@ -64,10 +64,40 @@
         details ul { margin: 8px 0 0; padding-left: 18px; }
         .code { font-size: 2rem; letter-spacing: .2em; text-align: center; margin: 8px 0; }
 
-        #game { width: min(94vw, 1200px); margin: 8px auto 28px; }
+        /* Alles (Safari Route, speelvlakken, balk en hand) past samen in het scherm. */
+        #game {
+            --hand-h: clamp(110px, 23dvh, 250px);
+            width: min(96vw, 1400px);
+            height: 100vh;
+            height: 100dvh;
+            margin: 0 auto;
+            padding: 6px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+        .stage {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .table-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
         .table {
             position: relative;
-            width: 100%;
+            height: 100%;
+            width: auto;
+            max-width: 100%;
             aspect-ratio: 2000 / 1429;
             background: url("assets/board/table.png") center / 100% 100% no-repeat;
             border-radius: 10px;
@@ -211,6 +241,8 @@
             padding: 2px 4px;
         }
         .bar {
+            flex: 0 0 auto;
+            width: min(100%, 1200px);
             display: flex;
             align-items: center;
             gap: 8px;
@@ -244,11 +276,19 @@
             background: #143;
         }
         .opp-backs img:first-child { margin-left: 0; }
-        .hand-zone { position: relative; min-height: 400px; margin-top: 4px; }
+        /* De hand staat altijd onderaan, boven de kaarten op het bord. */
+        .hand-zone {
+            position: relative;
+            z-index: 60;
+            flex: 0 0 auto;
+            width: 100%;
+            height: var(--hand-h);
+            margin-top: 4px;
+        }
         .fan {
             position: relative;
             width: 100%;
-            height: 390px;
+            height: 100%;
         }
         .fan-card, .pile {
             appearance: none;
@@ -257,8 +297,9 @@
         .fan-card {
             position: absolute;
             left: 50%;
-            bottom: 8px;
-            width: 13.589%;
+            bottom: 4px;
+            height: calc(100% - 30px);
+            width: auto;
             aspect-ratio: 614 / 915;
             border: 3px solid #161616;
             border-radius: 10px;
@@ -273,7 +314,7 @@
         }
         .fan-card img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
         .fan-card:hover, .fan-card.selected {
-            transform: translateX(calc(-50% + var(--dx))) translateY(calc(var(--dy) - 78px)) rotate(0deg) scale(1.16);
+            transform: translateX(calc(-50% + var(--dx))) translateY(calc(var(--dy) - min(78px, 30%))) rotate(0deg) scale(1.16);
             z-index: 35;
         }
         .fan-card.selected {
@@ -303,7 +344,7 @@
             left: 2%;
             right: 2%;
             top: 34%;
-            z-index: 16;
+            z-index: 500;
             display: flex;
             justify-content: center;
             align-items: flex-end;
@@ -331,7 +372,7 @@
             left: 50%;
             top: 78%;
             transform: translateX(-50%);
-            z-index: 17;
+            z-index: 510;
             background: rgba(255, 250, 240, .96);
             border: 3px solid #3d2914;
             border-radius: 16px;
@@ -358,10 +399,10 @@
             align-items: center;
             justify-content: center;
             background: rgba(20, 12, 6, .62);
-            z-index: 80;
+            z-index: 1000;
             padding: 16px;
         }
-        #toastWrap { background: transparent; align-items: flex-end; pointer-events: none; z-index: 90; }
+        #toastWrap { background: transparent; align-items: flex-end; pointer-events: none; z-index: 1010; }
         .modal, .toast {
             width: min(920px, 100%);
             background: var(--paper);
@@ -391,7 +432,7 @@
         }
         .flyer {
             position: fixed;
-            z-index: 75;
+            z-index: 700;
             pointer-events: none;
             perspective: 1000px;
         }
@@ -706,7 +747,7 @@
         }
 
         function cardSrc(card) {
-            if (!card || card.hidden || card.type === 'back') return 'cards/55.png';
+            if (!card || card.hidden || card.type === 'back' || card.showBack) return 'cards/55.png';
             if (handCovered && card.faceDown) return 'cards/55.png';
             let number = 55;
             const index = parseInt(String(card.id).split('-').pop(), 10) || 0;
@@ -1018,7 +1059,9 @@
             const game = $('game');
             game.replaceChildren();
             const stage = el('div', 'stage');
-            stage.appendChild(renderTable());
+            const wrap = el('div', 'table-wrap');
+            wrap.appendChild(renderTable());
+            stage.appendChild(wrap);
             stage.appendChild(renderBar());
             stage.appendChild(renderHandZone());
             game.appendChild(stage);
@@ -1105,10 +1148,14 @@
                     const slot = el('div', 'slot yellow');
                     slot.style.left = col.yellow + '%';
                     slot.style.top = YELLOW_TOPS[7 - pos] + '%';
-                    slot.style.zIndex = String(48 - pos);
+                    // Stapelvolgorde zoals RamonsRaadsels: positie 1 (eerst gespeeld) ligt onderaan,
+                    // elke later gespeelde kaart ligt één plek hoger en bovenop de vorige,
+                    // zodat de gele onderstroken van eerdere kaarten eronderuit steken.
+                    // Lege plekken blijven laag, zodat ze de bovenste gespeelde kaart nooit afdekken.
+                    const playedIndex = pos - 1;
+                    const played = playedIndex < stacked.length ? stacked[playedIndex] : null;
+                    slot.style.zIndex = played ? String(40 + pos) : String(pos);
                     slot.dataset.area = String(area.id);
-                    const playedIndex = stacked.length - pos;
-                    const played = playedIndex >= 0 ? stacked[playedIndex] : null;
                     if (pos >= 6 && !played) {
                         slot.classList.add('giraffe-slot');
                         const giraffe = document.createElement('img');
@@ -1147,6 +1194,7 @@
 
         function stackCards(area) {
             if (area.row && area.row.length) return area.row.slice();
+            if (area.pile && area.pile.length) return area.pile.slice();
             if (!area.top || !area.count) return [];
             const cards = [];
             for (let i = 0; i < area.count - 1; i++) {
@@ -1351,7 +1399,9 @@
         function fanCard(card, index, total) {
             const mid = (total - 1) / 2;
             const t = index - mid;
-            const gap = total <= 1 ? 0 : Math.min(150, 1160 / Math.max(total, 1));
+            const room = Math.min(window.innerWidth * 0.96, 1400) - 70;
+            const cardW = (document.querySelector('.fan-card') || {}).offsetWidth || Math.min(150, window.innerHeight * 0.14);
+            const gap = total <= 1 ? 0 : Math.max(24, Math.min(150, 1160 / Math.max(total, 1), (room - cardW) / (total - 1)));
             const node = el('button', 'fan-card');
             node.type = 'button';
             node.dataset.cardId = card.id;

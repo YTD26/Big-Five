@@ -160,6 +160,7 @@
             aasgierReturnCount: 0,
             ijsbeerLeft: 0,
             blueDumps: 0,
+            openingDone: false,
             eventSeq: 0,
             lastActionEvents: []
         };
@@ -320,6 +321,25 @@
         state.discard.push(played);
     }
 
+    // Na de eerste (handmatige) aanvulronde vult de hand zich vanzelf aan tot 8 kaarten.
+    // Elke getrokken kaart krijgt gewoon een 'draw'-event, zodat de trekanimatie zichtbaar blijft.
+    function autoRefill(state) {
+        if (!state.openingDone) return;
+        if (state.phase === 'refill') {
+            const current = player(state, state.currentPlayer);
+            while (current.hand.length < HAND_SIZE && cardsRemain(state)) {
+                if (!drawOne(state, state.currentPlayer, 'refill')) break;
+            }
+            completeDrawPhase(state);
+        } else if (state.phase === 'ijsbeer-draw') {
+            while (state.ijsbeerLeft > 0 && cardsRemain(state)) {
+                if (!drawOne(state, state.currentPlayer, 'ijsbeer')) break;
+                state.ijsbeerLeft -= 1;
+            }
+            completeDrawPhase(state);
+        }
+    }
+
     function resolveEightBlue(state) {
         if (state.winner != null) return;
         const current = player(state, state.currentPlayer);
@@ -330,6 +350,7 @@
         dumped.forEach((played) => discardCard(state, played));
         log(state, current.name + ' heeft 8 blauwe kaarten, legt ze open af en trekt nieuwe kaarten.');
         state.phase = cardsRemain(state) ? 'refill' : 'play';
+        autoRefill(state);
     }
 
     function beginTurn(state) {
@@ -339,9 +360,11 @@
         const current = player(state, state.currentPlayer);
         if (current.hand.length < HAND_SIZE && cardsRemain(state)) {
             state.phase = 'refill';
+            autoRefill(state);
             return;
         }
         state.phase = 'play';
+        state.openingDone = true;
         resolveEightBlue(state);
     }
 
@@ -357,6 +380,7 @@
         const current = player(state, state.currentPlayer);
         if (current.hand.length < HAND_SIZE && cardsRemain(state)) return;
         state.phase = 'play';
+        state.openingDone = true;
         resolveEightBlue(state);
     }
 
@@ -737,6 +761,7 @@
             cardIds: dumped.map((played) => played.id),
             draw: state.ijsbeerLeft
         });
+        autoRefill(state);
         return ok(state);
     }
 

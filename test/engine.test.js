@@ -193,7 +193,7 @@ function endTurn(state) {
     return act(state, { type: 'end-turn' });
 }
 
-test('zonder zebra gaat de beurt na één gele kaart weg en vul je later actief aan', () => {
+test('zonder zebra gaat de beurt na één gele kaart weg en vul je later automatisch aan', () => {
     const state = gameFrom({
         p0: ['bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2', 'bf-BUFFEL-3'],
         p1: series('OLIFANT', 6, 1).concat(['combo-0', 'bf-LUIPAARD-1']),
@@ -210,11 +210,11 @@ test('zonder zebra gaat de beurt na één gele kaart weg en vul je later actief 
     assert.equal(JSON.stringify(view).includes('bf-LEEUW-1'), false);
     bramYellow(state);
     assert.equal(state.currentPlayer, 0);
-    assert.equal(state.phase, 'refill');
-    assert.equal(state.players[0].hand.length, 7);
-    const drawn = BigFive.applyAction(state, 0, { type: 'draw' }, 5000);
-    assert.equal(drawn.ok, true);
-    assert.equal(drawn.events.some((event) => event.type === 'draw' && event.cardId === 'bf-LEEUW-1'), true);
+    // Na de eerste ronde vult de hand zich bij het begin van de beurt vanzelf aan tot 8.
+    assert.equal(state.phase, 'play');
+    assert.equal(state.players[0].hand.length, 8);
+    assert.equal(state.lastActionEvents.some((event) => event.type === 'draw' && event.playerId === 0 && event.cardId === 'bf-LEEUW-1'), true);
+    assert.equal(BigFive.applyAction(state, 0, { type: 'draw' }, 5000).ok, false);
     assert.equal(state.phase, 'play');
     assert.equal(state.players[0].hand.length, 8);
     assert.equal(JSON.stringify(BigFive.viewFor(state, 1, 5000)).includes('bf-LEEUW-1'), false);
@@ -535,15 +535,16 @@ test('de ijsbeer legt open af en trekt evenveel kaarten', () => {
     play(again, 'sp-IJSBEER-0', 2);
     const dumped = act(again, { type: 'ijsbeer-discard', cardIds: ['bf-BUFFEL-0', 'bf-BUFFEL-1'] });
     assert.equal(dumped.ok, true);
-    assert.equal(again.phase, 'ijsbeer-draw');
+    // De ijsbeer trekt de vervangende kaarten nu zelf.
+    assert.equal(again.phase, 'play');
     assert.equal(dumped.events.some((event) => event.type === 'polar-discard'), true);
-    assert.equal(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'), false);
+    assert.equal(dumped.events.filter((event) => event.type === 'draw' && event.reason === 'ijsbeer').length, 2);
+    assert.equal(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'), true);
     assert.equal(again.players[0].hand.some((card) => card.id === 'bf-BUFFEL-0'), false);
     const opponent = BigFive.viewFor(again, 1, 1000);
     assert.ok(opponent.discard.some((card) => card.id === 'bf-BUFFEL-0'));
     assert.ok(opponent.discard.some((card) => card.id === 'bf-BUFFEL-1'));
-    assert.equal(act(again, { type: 'draw-all' }).ok, true);
-    assert.equal(again.phase, 'play');
+    assert.equal(act(again, { type: 'draw-all' }).ok, false);
     assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'));
     assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-1'));
     assert.equal(play(again, 'bf-LEEUW-0', 2).ok, true);
@@ -556,8 +557,9 @@ test('acht blauwe kaarten worden getoond, afgelegd en vervangen', () => {
         p1: series('NEUSHOORN', 7, 0).concat(['combo-0']),
         draw: series('LEEUW', 7, 0).concat(['bf-OLIFANT-0'])
     });
-    assert.equal(state.phase, 'refill');
-    assert.equal(state.players[0].hand.length, 0);
+    // Handen zijn al gedeeld, dus de vervangende kaarten worden automatisch getrokken.
+    assert.equal(state.phase, 'play');
+    assert.equal(state.players[0].hand.length, 8);
     blues.forEach((id) => {
         assert.equal(state.players[0].hand.some((card) => card.id === id), false);
         assert.ok(state.discard.some((card) => card.id === id));
@@ -565,9 +567,6 @@ test('acht blauwe kaarten worden getoond, afgelegd en vervangen', () => {
     assert.match(state.log[0], /8 blauwe/);
     const opponent = BigFive.viewFor(state, 1, 1000);
     assert.ok(opponent.discard.some((card) => card.id === 'sp-KAMELEON-0'));
-    assert.equal(act(state, { type: 'draw-all' }).ok, true);
-    assert.equal(state.phase, 'play');
-    assert.equal(state.players[0].hand.length, 8);
     assert.ok(state.players[0].hand.every((card) => card.color === 'yellow'));
 });
 
