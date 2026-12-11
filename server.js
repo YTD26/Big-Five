@@ -22,6 +22,10 @@ app.get('/health', (req, res) => {
     res.status(200).send('OK');
 });
 
+app.get('/favicon.ico', (req, res) => {
+    res.status(204).end();
+});
+
 const rooms = new Map();
 
 function sanitize(name) {
