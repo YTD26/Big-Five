@@ -280,6 +280,7 @@
             box-shadow: 0 16px 30px rgba(0, 0, 0, .35), 0 0 0 4px #ffe27a, 0 0 24px 6px rgba(255, 186, 40, .85);
         }
         .fan-card.incoming { visibility: hidden; }
+        .slot.incoming img.face, .showcard.incoming img { opacity: 0; }
         .privacy {
             position: absolute;
             inset: 0;
@@ -678,11 +679,13 @@
         let prevView = null;
         let selectedId = null;
         let picked = new Set();
-        let revealed = new Set();
-        let incoming = new Set();
         let socket = null;
         let roomId = null;
         let seat = null;
+        let lastSeq = 0;
+        let booted = false;
+        let snapNext = false;
+        let ghostIds = new Set();
         let toastTimer = null;
         let clock = null;
         let spotterSent = false;
@@ -692,7 +695,11 @@
         let discardOpen = false;
         let suspendRejoin = false;
 
-        try { seat = JSON.parse(sessionStorage.getItem('bigfive-seat') || 'null'); } catch (error) { seat = null; }
+        try {
+            const savedRoom = sessionStorage.getItem('bf-room');
+            const savedToken = sessionStorage.getItem('bf-token');
+            if (savedRoom && savedToken) seat = { roomId: savedRoom, token: savedToken };
+        } catch (error) { seat = null; }
 
         function reduceMotion() {
             return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -746,18 +753,24 @@
         }
 
         function saveSeat(next) {
-            seat = next;
-            sessionStorage.setItem('bigfive-seat', JSON.stringify(next));
+            seat = { roomId: next.roomId, token: next.token };
+            roomId = next.roomId;
+            sessionStorage.setItem('bf-room', next.roomId);
+            sessionStorage.setItem('bf-token', next.token);
+            sessionStorage.removeItem('bigfive-seat');
         }
 
         function clearSeat() {
             seat = null;
+            sessionStorage.removeItem('bf-room');
+            sessionStorage.removeItem('bf-token');
             sessionStorage.removeItem('bigfive-seat');
         }
 
         function freshMatch() {
-            revealed = new Set();
-            incoming = new Set();
+            lastSeq = 0;
+            booted = false;
+            ghostIds = new Set();
             prevView = null;
             selectedId = null;
             picked.clear();
@@ -766,20 +779,18 @@
             animLock = false;
         }
 
-        function pendingCards() {
-            if (!view) return [];
-            return view.hand.filter((card) => !revealed.has(card.id));
+        function mustDraw() {
+            return !!(view && view.yourTurn && (view.phase === 'refill' || view.phase === 'ijsbeer-draw'));
         }
 
         function submit(action) {
             if (mode === 'local') {
                 const result = BigFive.applyAction(localState, unlockedPlayer, action, Date.now());
-                if (!result.ok) {
-                    toast(result.error);
-                    return;
+                if (!result.ok) toast(result.error);
+                else {
+                    selectedId = null;
+                    picked.clear();
                 }
-                selectedId = null;
-                picked.clear();
                 refreshLocal();
                 return;
             }
@@ -809,11 +820,10 @@
             if (!localState) return;
             BigFive.tick(localState, Date.now());
             handCovered = localState.phase !== 'gameover' && localState.currentPlayer !== unlockedPlayer;
-            view = BigFive.viewFor(localState, localState.currentPlayer, Date.now());
             hide('lobby');
             hide('waiting');
             show('game');
-            render();
+            sync(BigFive.viewFor(localState, localState.currentPlayer, Date.now()));
             armClock();
         }
 
@@ -825,9 +835,16 @@
             const script = document.createElement('script');
             script.src = '/socket.io/socket.io.js';
             script.onload = () => {
-                socket = io();
+                socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 700 });
                 socket.on('connect', () => {
-                    if (seat && !suspendRejoin) socket.emit('rejoin', seat);
+                    if (seat && seat.roomId && seat.token && !suspendRejoin) {
+                        snapNext = true;
+                        socket.emit('rejoin', { roomId: seat.roomId, token: seat.token });
+                    }
+                });
+                socket.on('disconnect', () => {
+                    awayText = 'Verbinding weg. Opnieuw verbinden...';
+                    if (view) paint();
                 });
                 socket.on('roomCreated', (data) => {
                     roomId = data.roomId;
@@ -850,7 +867,9 @@
                     roomId = data.roomId;
                     mode = 'online';
                     awayText = '';
-                    if (data.waiting) {
+                    saveSeat({ roomId: data.roomId, token: data.token || (seat && seat.token) });
+                    snapNext = true;
+                    if (!data.started) {
                         $('roomCode').textContent = data.roomId;
                         hide('lobby');
                         hide('game');
@@ -859,39 +878,35 @@
                 });
                 socket.on('state', (data) => {
                     roomId = data.roomId;
-                    const nextPhase = data.view.phase;
-                    if (!view || view.phase !== nextPhase) picked.clear();
-                    view = data.view;
+                    mode = 'online';
                     handCovered = false;
-                    if (selectedId && !view.hand.some((card) => card.id === selectedId)) selectedId = null;
+                    const snap = snapNext;
+                    snapNext = false;
                     hide('lobby');
                     hide('waiting');
                     show('game');
-                    render();
+                    sync(data.view, { snap: snap });
                     armClock();
+                });
+                socket.on('presence', (data) => {
+                    const away = (data.players || []).find((someone) => !someone.connected);
+                    awayText = away ? (away.name + ' is even weg. De safari blijft 25 seconden open.') : '';
+                    if (view) paint();
                 });
                 socket.on('error', (data) => {
                     const message = data.message || 'Dat kan niet';
                     toast(message);
-                    if (message.indexOf('niet meer') !== -1) {
+                    if (/kamer|Room|terugzetten|niet meer/i.test(message)) {
                         clearSeat();
                         hide('waiting');
                         hide('game');
                         show('lobby');
                     }
                 });
-                socket.on('opponentAway', (data) => {
-                    awayText = data.message || 'Tegenstander is even weg.';
-                    if (view) render();
-                });
-                socket.on('opponentBack', () => {
-                    awayText = '';
-                    if (view) render();
-                });
-                socket.on('playerDisconnected', (data) => {
+                socket.on('roomClosed', (data) => {
                     clearSeat();
-                    toast(data.message || 'De tegenstander is niet teruggekomen');
-                    setTimeout(() => location.reload(), 1800);
+                    toast((data && data.message) || 'De safari is gestopt.');
+                    setTimeout(() => location.reload(), 1600);
                 });
                 done();
             };
@@ -927,20 +942,16 @@
 
         function armClock() {
             clearInterval(clock);
-            if (!view || view.phase !== 'spotter' || !view.yourTurn) {
+            if (!view || (view.phase !== 'spotter' && view.phase !== 'scoring')) {
                 spotterSent = false;
                 return;
             }
             clock = setInterval(() => {
                 const node = $('spotterSeconds');
-                if (!view || !view.spotter) return;
-                const left = Math.max(0, Math.ceil((view.spotter.until - Date.now()) / 1000));
-                if (node) node.textContent = String(left);
-                if (left <= 0 && !spotterSent) {
-                    spotterSent = true;
-                    clearInterval(clock);
-                    submit({ type: 'spotter-done' });
+                if (view && view.spotter && node) {
+                    node.textContent = String(Math.max(0, Math.ceil((view.spotter.until - Date.now()) / 1000)));
                 }
+                if (mode === 'local' && localState && BigFive.tick(localState, Date.now())) refreshLocal();
             }, 250);
         }
 
@@ -971,15 +982,36 @@
 
         function render() {
             if (!view) return;
-            if (!handCovered && view.phase !== 'play') {
-                view.hand.forEach((card) => revealed.add(card.id));
-            }
-            const rects = captureRects();
-            const previous = prevView;
             paint();
-            if (previous && previous !== view) animateFrom(previous, view, rects);
-            prevView = view;
             renderModal();
+        }
+
+        function sync(next, opts) {
+            const snap = opts && opts.snap;
+            const events = (next.events || []).filter((event) => event.seq > lastSeq);
+            const rects = captureRects();
+            const previous = view;
+            if (previous && previous.phase !== next.phase) {
+                picked.clear();
+                selectedId = null;
+            }
+            view = next;
+            if (selectedId && !view.hand.some((card) => card.id === selectedId)) selectedId = null;
+            events.forEach((event) => {
+                if (event.seq > lastSeq) lastSeq = event.seq;
+            });
+            ghostIds = new Set(events.filter((event) => event.type === 'draw' && event.cardId).map((event) => event.cardId));
+            paint();
+            renderModal();
+            const first = !booted;
+            booted = true;
+            prevView = view;
+            if (first || snap || reduceMotion()) {
+                ghostIds = new Set();
+                document.querySelectorAll('.incoming').forEach((node) => node.classList.remove('incoming'));
+                return;
+            }
+            animateEvents(events, rects, previous);
         }
 
         function paint() {
@@ -1031,7 +1063,7 @@
             });
             table.appendChild(discard);
 
-            const draw = el('button', 'pile' + (pendingCards().length && !handCovered ? ' need' : ''));
+            const draw = el('button', 'pile' + (mustDraw() && !handCovered ? ' need' : ''));
             draw.id = 'drawPile';
             draw.type = 'button';
             draw.title = 'Trekstapel';
@@ -1153,7 +1185,6 @@
 
         function isLegal(area) {
             if (handCovered || !view.yourTurn || view.phase !== 'play') return false;
-            if (pendingCards().length) return false;
             const card = selectedCard();
             if (!card) return false;
             if (view.turn.areaId != null && view.turn.areaId !== area.id) return false;
@@ -1178,7 +1209,7 @@
                 const width = Math.min(18, 94 / Math.max(cards.length, 1));
                 holder.style.setProperty('--w', width + '%');
                 holder.style.setProperty('--tilt', ((index - mid) * 3.2) + 'deg');
-                const show = el('div', 'showcard' + (incoming.has(card.id) ? ' incoming' : ''));
+                const show = el('div', 'showcard');
                 show.dataset.cardId = card.id;
                 const img = document.createElement('img');
                 img.src = cardSrc(card);
@@ -1232,11 +1263,10 @@
             bar.appendChild(opp);
 
             const status = el('div', 'status-line');
-            const pending = pendingCards().length;
             if (handCovered) {
                 const current = view.players[view.currentPlayer];
                 status.textContent = 'Beurt van ' + (current ? current.name : 'de volgende speler');
-            } else if (pending && view.phase === 'play') {
+            } else if (view.yourTurn && view.phase === 'refill') {
                 status.textContent = 'Vul aan naar 8 kaarten — klik op de trekstapel';
             } else {
                 status.textContent = view.status;
@@ -1245,13 +1275,13 @@
             else if (mode === 'online' && roomId) status.appendChild(el('span', 'sub', 'Room ' + roomId));
             bar.appendChild(status);
 
-            if (!handCovered && pending && view.phase === 'play') {
+            if (!handCovered && view.canDraw && view.yourTurn) {
                 const all = el('button', null, 'Alles aanvullen');
                 all.type = 'button';
-                all.addEventListener('click', () => revealSome(pendingCards().length));
+                all.addEventListener('click', () => submit({ type: 'draw-all' }));
                 bar.appendChild(all);
             }
-            if (!handCovered && view.canEndTurn && !pending) {
+            if (!handCovered && view.canEndTurn) {
                 const end = el('button', null, 'Beurt beëindigen');
                 end.type = 'button';
                 end.addEventListener('click', () => submit({ type: 'end-turn' }));
@@ -1293,10 +1323,10 @@
             const zone = el('div', 'hand-zone');
             const fan = el('div', 'fan');
             if (!handCovered) {
-                const cards = view.hand.filter((card) => revealed.has(card.id));
+                const cards = view.hand;
                 cards.forEach((card, index) => {
                     const node = fanCard(card, index, cards.length);
-                    if (incoming.has(card.id)) node.classList.add('incoming');
+                    if (ghostIds.has(card.id)) node.classList.add('incoming');
                     const marked = (view.phase === 'play' && selectedId === card.id) || picked.has(card.id);
                     if (marked) node.classList.add('selected');
                     node.addEventListener('click', () => onHand(card));
@@ -1340,50 +1370,20 @@
 
         function onDraw() {
             if (handCovered) return;
-            const pending = pendingCards();
-            if (!pending.length) {
-                toast('Je hand is al aangevuld.');
+            if (!view.canDraw || !view.yourTurn) {
+                toast(view.yourTurn ? 'Je kunt nu niet trekken.' : 'Het is niet jouw beurt.');
                 return;
             }
-            revealSome(1);
-        }
-
-        function revealSome(count) {
-            const batch = pendingCards().slice(0, count);
-            if (!batch.length || animLock) return;
-            animLock = true;
-            const from = layoutBox($('drawCard'));
-            batch.forEach((card) => {
-                revealed.add(card.id);
-                incoming.add(card.id);
-            });
-            render();
-            let left = batch.length;
-            batch.forEach((card, index) => {
-                const node = document.querySelector('[data-card-id="' + CSS.escape(card.id) + '"]');
-                const to = node ? layoutBox(node) : from;
-                const start = () => fly(from, to, cardSrc(card), {
-                    flip: true,
-                    startRot: -90,
-                    onDone: () => {
-                        incoming.delete(card.id);
-                        const now = document.querySelector('[data-card-id="' + CSS.escape(card.id) + '"]');
-                        if (now) now.classList.remove('incoming');
-                        left -= 1;
-                        if (left <= 0) animLock = false;
-                    }
-                });
-                if (reduceMotion()) start();
-                else setTimeout(start, index * 140);
-            });
+            submit({ type: 'draw' });
         }
 
         function playOn(areaId) {
             if (animLock) return;
-            if (!view.yourTurn || view.phase !== 'play') return;
             if (handCovered) return;
-            if (pendingCards().length) {
-                toast('Vul eerst aan naar 8 kaarten.');
+            if (!view.yourTurn || view.phase !== 'play') {
+                if (view.phase === 'refill') toast('Vul aan naar 8 kaarten — klik op de trekstapel');
+                else if (!view.yourTurn) toast('Het is niet jouw beurt.');
+                else toast(view.status || 'Rond eerst deze stap af.');
                 return;
             }
             if (!selectedId) {
@@ -1396,8 +1396,8 @@
         function onHand(card) {
             if (animLock || handCovered) return;
             if (!view.yourTurn) return toast('Het is niet jouw beurt.');
-            if (pendingCards().length && view.phase === 'play') {
-                toast('Vul eerst aan naar 8 kaarten.');
+            if (view.phase === 'refill' || view.phase === 'ijsbeer-draw') {
+                toast(view.status);
                 return;
             }
             if (view.phase === 'play') {
@@ -1508,72 +1508,78 @@
             }, 880);
         }
 
-        function animateFrom(previous, next, rects) {
-            if (reduceMotion()) return;
-            if (previous.phase !== 'scoring' && next.phase === 'scoring' && next.scoring) {
-                const area = next.areas[next.scoring.areaId];
-                const last = area && area.row ? area.row[area.row.length - 1] : null;
-                if (last) {
-                    const node = document.querySelector('.exhibit [data-card-id="' + CSS.escape(last.id) + '"]');
-                    const from = rects.cards[last.id] || rects.opp || rects.draw;
-                    if (node && from) {
-                        node.classList.add('incoming');
-                        fly(from, layoutBox(node), cardSrc(last), {
-                            arc: true,
-                            toBack: !!last.faceDown,
-                            onDone: () => {
-                                node.classList.remove('incoming');
-                                burst(node, last);
-                            }
-                        });
-                    }
-                }
-                document.querySelectorAll('.exhibit .showcard').forEach((node) => node.classList.add('fx-spotter'));
-                return;
+        function eventCard(event) {
+            if (!event || event.hidden) return { hidden: true, type: 'back', label: 'Kaart' };
+            if (event.type === 'play-blue') {
+                return { id: event.cardId, type: 'special', special: event.special, color: 'blue', label: event.special };
             }
-            if (previous.phase === 'scoring' && next.phase !== 'scoring' && previous.scoring) {
-                const area = previous.areas[previous.scoring.areaId];
-                const cards = ((area && area.row) || []).concat((area && area.blues) || []);
-                const to = layoutBox($('discardCard')) || layoutBox($('discardPile')) || rects.discard;
-                cards.forEach((card, index) => {
-                    const from = rects.cards[card.id] || rects.discard;
-                    setTimeout(() => fly(from, to, cardSrc(card), { arc: true }), index * 60);
-                });
-            }
-            next.areas.forEach((area, index) => {
-                const was = previous.areas[index];
-                if (!was) return;
-                if (area.blues.length > was.blues.length) {
-                    const card = area.blues[area.blues.length - 1];
-                    launchToSlot(card, '.slot[data-area="' + area.id + '"][data-blue="' + area.blues.length + '"]', rects, false);
-                }
-                if (area.count > was.count && area.top && next.phase !== 'scoring') {
-                    launchToSlot(area.top, '.slot[data-area="' + area.id + '"][data-pos="' + area.count + '"]', rects, true);
-                }
+            if (event.faceDown) return { id: event.cardId, faceDown: true, hidden: true, type: 'back' };
+            if (event.animal) return { id: event.cardId, type: 'bigfive', animal: event.animal, color: 'yellow' };
+            if (event.animals) return { id: event.cardId, type: 'combination', animals: event.animals, color: 'yellow' };
+            return { id: event.cardId, hidden: true, type: 'back' };
+        }
+
+        function animateEvents(events, rects) {
+            if (!events.length) return;
+            const drawFrom = rects.draw;
+            const discardTo = rects.discard;
+            events.filter((event) => event.type === 'draw' && event.cardId).forEach((event, index) => {
+                const node = document.querySelector('.fan-card[data-card-id="' + CSS.escape(event.cardId) + '"]');
+                const to = node ? layoutBox(node) : null;
+                const face = node && node.querySelector('img') ? node.querySelector('img').src : 'cards/55.png';
+                setTimeout(() => fly(drawFrom, to, face, {
+                    flip: true,
+                    startRot: -90,
+                    onDone: () => { if (node) node.classList.remove('incoming'); }
+                }), index * 140);
             });
-            if (previous.phase !== 'spotter' && next.phase === 'spotter' && next.spotter) {
-                document.querySelectorAll('.slot[data-area="' + next.spotter.areaId + '"]').forEach((slot) => {
+            events.filter((event) => event.type === 'draw' && event.hidden).forEach((event, index) => {
+                setTimeout(() => fly(drawFrom, rects.opp, 'cards/55.png', { flip: true, startRot: -90 }), index * 120);
+            });
+            events.forEach((event) => {
+                if (event.type !== 'play-blue' && event.type !== 'play-yellow') return;
+                const selector = event.type === 'play-blue'
+                    ? '.slot[data-area="' + event.areaId + '"][data-blue="' + event.slot + '"]'
+                    : '.slot[data-area="' + event.areaId + '"][data-pos="' + event.position + '"]';
+                const target = document.querySelector(selector);
+                if (!target) return;
+                const from = (event.cardId && rects.cards[event.cardId]) || rects.opp || drawFrom;
+                const card = eventCard(event);
+                const face = target.querySelector('img.face');
+                if (face && event.type !== 'flip-croc') face.style.opacity = '0';
+                fly(from, layoutBox(target), cardSrc(card), {
+                    arc: event.type !== 'play-blue',
+                    flip: event.type === 'play-yellow' && !!event.faceDown,
+                    toBack: !!(event.faceDown || event.hidden || card.hidden),
+                    onDone: () => {
+                        if (face) face.style.opacity = '';
+                        burst(target, event.faceDown ? { type: 'special', special: 'KROKODIL' } : card);
+                    }
+                });
+            });
+            events.filter((event) => event.type === 'discard-row' || event.type === 'polar-discard').forEach((event) => {
+                (event.cardIds || []).forEach((id, index) => {
+                    const from = rects.cards[id] || rects.opp || drawFrom;
+                    setTimeout(() => fly(from, discardTo, 'cards/55.png', { arc: true }), index * 60);
+                });
+            });
+            if (events.some((event) => event.type === 'score-row')) {
+                document.querySelectorAll('.exhibit .showcard').forEach((node) => node.classList.add('fx-spotter'));
+            }
+            if (events.some((event) => event.type === 'spotter-peek')) {
+                const areaId = events.find((event) => event.type === 'spotter-peek').areaId;
+                document.querySelectorAll('.slot[data-area="' + areaId + '"]').forEach((slot) => {
                     slot.classList.add('fx-spotter');
                     setTimeout(() => slot.classList.remove('fx-spotter'), 820);
                 });
             }
-        }
-
-        function launchToSlot(card, selector, rects, arc) {
-            const target = document.querySelector(selector);
-            if (!target || !card) return;
-            const from = rects.cards[card.id] || rects.opp || rects.draw;
-            const face = target.querySelector('img.face');
-            if (face) face.style.opacity = '0';
-            fly(from, layoutBox(target), cardSrc(card.hidden ? { hidden: true } : card), {
-                arc: arc,
-                flip: false,
-                toBack: !!(card.hidden || card.faceDown || card.type === 'back'),
-                onDone: () => {
-                    if (face) face.style.opacity = '';
-                    burst(target, card);
+            if (events.some((event) => event.type === 'shuffle')) {
+                const pile = $('drawPile');
+                if (pile) {
+                    pile.classList.add('shake');
+                    setTimeout(() => pile.classList.remove('shake'), 500);
                 }
-            });
+            }
         }
 
         function renderModal() {
@@ -1729,7 +1735,10 @@
         $('roomInput').addEventListener('keydown', (event) => {
             if (event.key === 'Enter') joinRoom();
         });
-        if (seat && seat.roomId && seat.token) connect(() => {});
+        if (seat && seat.roomId && seat.token) {
+            roomId = seat.roomId;
+            connect(() => {});
+        }
     </script>
 </body>
 </html>
