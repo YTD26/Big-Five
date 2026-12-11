@@ -3,205 +3,711 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Big Five — RamonsRaadsels</title>
+    <title>Big Five</title>
+    <link rel="icon" href="cards/55.png">
+    <link rel="preload" as="image" href="cards/55.png">
     <script src="engine.js"></script>
     <style>
         :root {
-            --ink: #3d2914;
-            --sand: #f6e7c1;
-            --paper: #fffaf0;
-            --green: #1f7a3a;
-            --green-dark: #145628;
-            --gold: #e0b44c;
-            --sky: #8ec6ea;
-            --blue: #1d6f93;
-            --danger: #a32030;
+            --ink: #24180f;
+            --muted: #6d5336;
+            --paper: rgba(255, 250, 240, .84);
+            --gold: #e2b33a;
+            --gold-deep: #b8861e;
+            --blue: #2c6cb8;
+            --good: #2f9a4a;
+            --bad: #e07a32;
+            --cw: 62px;
+            --ch: calc(var(--cw) * 88 / 63);
+            --gapb: 8px;
+            --strip: calc((var(--ch) + var(--gapb)) / 6);
+            --hw: 74px;
+            --hh: calc(var(--hw) * 88 / 63);
         }
         * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
         body {
-            margin: 0;
-            min-height: 100vh;
             color: var(--ink);
-            font-family: Georgia, "Iowan Old Style", Palatino, serif;
-            background:
-                radial-gradient(circle at top, rgba(255,255,255,.35), transparent 40%),
-                linear-gradient(180deg, var(--sky) 0%, #f0d48a 42%, #c4a15a 100%);
+            font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+            background: linear-gradient(180deg, #8fd0f2 0%, #d7eef8 26%, #f6d78a 58%, #e7b85a 100%);
         }
         button, input { font-family: inherit; }
         button { cursor: pointer; }
+        button:focus-visible, a:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
         .hidden { display: none !important; }
-        #lobby, #waiting, #gate {
-            width: min(640px, calc(100% - 32px));
-            margin: 40px auto;
+        #scenery { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        #lobby, #waiting, #game, #notice { position: relative; z-index: 1; }
+
+        #lobby, #waiting {
+            width: min(980px, calc(100% - 28px));
+            margin: 5vh auto 32px;
+            padding: 22px;
             background: var(--paper);
-            border: 4px solid #6b3e1e;
-            border-radius: 22px;
-            padding: 28px 24px 22px;
-            box-shadow: 0 16px 40px rgba(61, 41, 20, .25);
+            border-radius: 28px;
+            box-shadow: 0 24px 60px rgba(60, 32, 10, .16);
+            backdrop-filter: blur(10px);
         }
-        h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 3rem); text-align: center; }
-        .lede { text-align: center; margin: 0 0 18px; }
-        label { display: block; font-weight: bold; margin: 12px 0 6px; }
+        #lobby { display: grid; grid-template-columns: 1.15fr .85fr; gap: 22px; }
+        .brand-lockup { display: flex; flex-direction: column; gap: 8px; }
+        .brand-lockup h1, .win-card h2, #waiting h1 {
+            margin: 0;
+            font-size: clamp(2rem, 4vw, 3.1rem);
+            letter-spacing: .12em;
+            font-weight: 800;
+        }
+        .lede { margin: 0; color: var(--muted); line-height: 1.45; }
+        .mark { width: min(100%, 420px); height: auto; display: block; }
+        .panel {
+            background: rgba(255, 255, 255, .55);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.7);
+        }
+        .panel h2 { margin: 0 0 8px; font-size: 1.05rem; }
+        label { display: block; font-size: .82rem; font-weight: 700; margin: 10px 0 4px; }
         input {
             width: 100%;
-            padding: 12px 14px;
-            border: 3px solid #6b3e1e;
-            border-radius: 12px;
-            background: #fff;
-            font-size: 1.05rem;
-        }
-        .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-        .row button, .actions button, .modal button {
+            padding: 11px 12px;
             border: 0;
             border-radius: 12px;
-            padding: 12px 16px;
-            background: linear-gradient(180deg, #2e9a4a, var(--green-dark));
-            color: white;
-            font-weight: bold;
+            background: white;
+            box-shadow: inset 0 0 0 1px rgba(60, 36, 16, .14);
             font-size: 1rem;
         }
-        .row button.secondary, .actions button.secondary {
-            background: linear-gradient(180deg, #3d8eb8, var(--blue));
+        .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .split { text-align: center; color: var(--muted); font-size: .8rem; letter-spacing: .14em; font-weight: 800; margin: 14px 0 0; }
+        .btn {
+            border: 0;
+            border-radius: 999px;
+            padding: 10px 16px;
+            background: var(--blue);
+            color: white;
+            font-weight: 750;
+            font-size: .95rem;
         }
-        .split { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin: 18px 0; }
-        .split span { text-align: center; color: #8a6a45; font-weight: bold; }
-        details { margin-top: 8px; }
-        details ul { margin: 8px 0 0; padding-left: 18px; }
-        #game { width: min(1180px, calc(100% - 20px)); margin: 12px auto 28px; }
-        .topbar, .status, .board, .hand-wrap, .route, .log, .actions {
-            background: rgba(255, 250, 240, .92);
-            border: 3px solid #6b3e1e;
-            border-radius: 16px;
-            margin-bottom: 12px;
+        .btn.gold { background: linear-gradient(180deg, #f2d56a, #d7a322); color: #2a1c0c; }
+        .btn.ghost { background: rgba(255,255,255,.72); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(60,36,16,.14); }
+        .btn:disabled { opacity: .45; cursor: default; }
+        details summary { cursor: pointer; font-weight: 750; }
+        details ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+        details li { margin: 4px 0; }
+        .code { font-size: 2.4rem; letter-spacing: .22em; text-align: center; margin: 8px 0; font-weight: 800; }
+
+        body.playing { overflow: hidden; }
+        #game {
+            position: relative;
+            height: 100dvh;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto auto;
+            gap: 6px;
+            padding: 8px 12px 20px;
         }
-        .topbar { display: flex; justify-content: space-between; gap: 10px; padding: 12px; flex-wrap: wrap; }
-        .who { min-width: 180px; padding: 8px 12px; border-radius: 12px; background: #fff; border: 2px solid #c8ab7a; }
-        .who.active { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(224, 180, 76, .45); }
-        .who strong { display: block; }
-        .piles { display: flex; gap: 8px; align-items: center; }
-        .pile, button.pile {
-            width: 72px; text-align: center; background: #fff; border-radius: 10px; padding: 6px; border: 2px solid #6b3e1e;
-            color: inherit; font: inherit;
+        #top {
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(280px, .8fr);
+            gap: 10px;
+            align-items: stretch;
+            min-height: 0;
         }
-        .pile b { display: block; font-size: 1.3rem; }
-        .status { padding: 12px 16px; font-size: 1.15rem; font-weight: bold; background: #e7f6ea; }
-        .status.wait { background: #fde8ea; }
-        .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; background: rgba(255,250,240,.75); }
-        .area { background: #fffdf8; border: 3px dashed #8a5a32; border-radius: 14px; padding: 10px; min-height: 250px; }
-        .area.mine { border-style: solid; border-color: var(--gold); background: #fff7df; }
-        .area.dim { opacity: .45; }
-        .area h3 { margin: 0 0 8px; text-align: center; font-size: 1rem; }
-        .slots { display: flex; gap: 8px; justify-content: center; min-height: 92px; }
-        .slot, .empty-stack {
-            width: 64px; height: 90px; border: 2px dashed #7aa7c4; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center; color: #6d88a0; text-align: center; font-size: .75rem; background: #e7f4fb;
+        #route {
+            position: relative;
+            height: 132px;
+            background: rgba(255, 250, 240, .5);
+            border-radius: 18px;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.45);
+            overflow: hidden;
         }
-        .empty-stack { width: 96px; height: 136px; margin: 8px auto; border-color: #d4a017; background: #fff8e4; color: #8a6a32; }
-        .stack { text-align: center; }
-        .stack p { margin: 4px 0 0; font-size: .85rem; }
+        #route svg { width: 100%; height: 100%; display: block; }
+        .pawn {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            margin: 0;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 10px;
+            font-weight: 800;
+            color: #2a1c0c;
+            transform: translate(-50%, -50%);
+            transition: left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1);
+            box-shadow: 0 4px 10px rgba(40, 24, 8, .28);
+            z-index: 2;
+        }
+        .pawn.p0 { background: #f2c14e; }
+        .pawn.p1 { background: #7eb0ef; }
+        #brand {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            grid-template-rows: auto auto;
+            gap: 4px 10px;
+            align-items: center;
+            background: rgba(255, 250, 240, .5);
+            border-radius: 18px;
+            padding: 6px 10px;
+        }
+        .word { display: flex; flex-direction: column; justify-content: center; }
+        .word strong {
+            font-size: 1.35rem;
+            letter-spacing: .16em;
+            font-weight: 800;
+        }
+        .word span { color: var(--muted); font-size: .75rem; letter-spacing: .08em; }
+        .mini-animals { width: 168px; height: 46px; }
+        .piles { display: flex; gap: 8px; grid-column: 1 / -1; align-items: center; }
+        .pile {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: transparent;
+            border: 0;
+            color: inherit;
+            padding: 0;
+            text-align: left;
+        }
+        .rotator { position: relative; width: 78px; height: 54px; flex: none; }
+        .rotator .depth, .zone-discard {
+            position: absolute;
+            width: 50px;
+            height: 70px;
+            left: 14px;
+            top: -8px;
+            border-radius: 7px;
+            object-fit: cover;
+            box-shadow: 0 6px 14px rgba(40, 24, 8, .22);
+        }
+        .rotator .depth[data-layer="0"], .zone-discard { transform: rotate(90deg); }
+        .rotator .depth[data-layer="1"] { transform: rotate(90deg) translate(5px, -3px); opacity: .9; }
+        .rotator .depth[data-layer="2"] { transform: rotate(90deg) translate(10px, -6px); opacity: .75; }
+        .pile-meta { display: flex; flex-direction: column; min-width: 72px; }
+        .pile-meta b { font-size: 1rem; line-height: 1.1; }
+        .pile-meta span { font-size: .72rem; color: var(--muted); font-weight: 700; letter-spacing: .04em; }
+        #draw-pile.hot { box-shadow: 0 0 0 3px rgba(226, 179, 58, .9); border-radius: 12px; animation: hot 1.05s ease-in-out infinite; }
+        @keyframes hot {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(226, 179, 58, .9); }
+            50% { box-shadow: 0 0 0 8px rgba(226, 179, 58, 0); }
+        }
+        #shuffle-flag {
+            position: absolute;
+            inset: 8px 0;
+            display: grid;
+            place-items: center;
+            font-size: .72rem;
+            font-weight: 800;
+            letter-spacing: .08em;
+            color: #6a4a16;
+        }
+        #conn { grid-column: 1 / -1; font-size: .75rem; color: var(--muted); font-weight: 700; min-height: 1em; }
+        #conn.bad { color: #8a3b12; }
+
+        #opp {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-height: 0;
+            padding: 0 4px;
+        }
+        #opp .who { font-size: .75rem; font-weight: 800; margin-right: 6px; color: var(--muted); }
+        #opp img { width: 26px; height: 36px; border-radius: 4px; object-fit: cover; box-shadow: 0 3px 8px rgba(0,0,0,.18); }
+
+        #board {
+            position: relative;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            align-items: stretch;
+        }
+        .area {
+            background: rgba(255, 248, 236, .9);
+            border-radius: 18px;
+            padding: 8px 6px 10px;
+            min-width: 0;
+            align-self: stretch;
+            display: flex;
+            flex-direction: column;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.4);
+        }
+        .area h3 {
+            margin: 0 0 6px;
+            text-align: center;
+            font-size: 11px;
+            letter-spacing: .14em;
+            font-weight: 800;
+        }
+        .area .sub { text-align: center; margin: -4px 0 6px; font-size: 10px; color: var(--muted); font-weight: 700; }
+        .area-body { display: flex; gap: 8px; align-items: end; justify-content: center; margin-top: auto; }
+        .area.active { box-shadow: inset 0 0 0 2px rgba(226, 179, 58, .95); }
+        .area.dim { filter: saturate(.75) brightness(.97); }
+        .area.legal { box-shadow: inset 0 0 0 2px rgba(226, 179, 58, .8), 0 0 0 4px rgba(226, 179, 58, .18); }
+        .blue-col { display: flex; flex-direction: column; gap: var(--gapb); }
+        .blue-slot {
+            position: relative;
+            width: var(--cw);
+            height: var(--ch);
+            border-radius: 10px;
+            background: linear-gradient(180deg, #e7f5fc, #d3ebf8);
+            box-shadow: inset 0 0 0 1px rgba(47, 111, 186, .2);
+        }
+        .blue-slot span {
+            position: absolute;
+            inset: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 9px;
+            line-height: 1.2;
+            font-weight: 800;
+            color: #3d6d90;
+        }
+        .blue-slot.filled span { visibility: hidden; }
+        .blue-slot.legal { box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 3px rgba(226, 179, 58, .25); }
+        .yellow-col {
+            position: relative;
+            width: calc(var(--cw) + 8px);
+            height: calc(var(--ch) + 6 * var(--strip));
+            border-radius: 14px;
+            background: linear-gradient(180deg, #e4c08a 0%, #f6e3a8 36%, #f8e7b0 100%);
+            box-shadow: inset 0 0 0 1px rgba(160, 110, 30, .16);
+        }
+        .yellow-col.legal { box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 3px rgba(226, 179, 58, .25); }
+        .pad, .zone-stack {
+            position: absolute;
+            left: 4px;
+            width: var(--cw);
+            height: var(--ch);
+            bottom: calc((var(--pos) - 1) * var(--strip));
+        }
+        .pad {
+            z-index: 0;
+            border-radius: 9px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 3px;
+            font-size: 10px;
+            font-weight: 800;
+            pointer-events: none;
+        }
+        .pad.yellow { color: rgba(120, 78, 20, .45); }
+        .pad.giraffe {
+            background: linear-gradient(180deg, rgba(237, 211, 164, .95), rgba(196, 142, 78, .9));
+            color: rgba(90, 52, 18, .75);
+            box-shadow: inset 0 0 0 1px rgba(120, 72, 24, .28);
+        }
+        .pad.giraffe.asleep { opacity: .4; }
+        .pad.giraffe.glow { box-shadow: 0 0 0 2px var(--gold), inset 0 0 12px rgba(226, 179, 58, .75); }
+        .pad.gone { opacity: 0; }
+        .zone-stack { z-index: var(--pos); }
+
         .card {
-            position: relative; width: 112px; height: 158px; padding: 0; border: 3px solid #333; border-radius: 10px;
-            overflow: hidden; background: white; box-shadow: 0 4px 10px rgba(0,0,0,.18);
+            padding: 0;
+            border: 2px solid rgba(20, 16, 12, .45);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f6e7c1;
+            box-shadow: 0 6px 14px rgba(40, 24, 8, .16);
+            display: block;
+            position: relative;
         }
-        .card.mini { width: 96px; height: 136px; }
-        .card.tiny { width: 64px; height: 90px; }
-        .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .card.yellow { border-color: #c89612; }
-        .card.blue { border-color: var(--blue); }
-        .card.selected { transform: translateY(-10px); border-color: var(--gold); box-shadow: 0 12px 24px rgba(224,180,76,.55); }
-        .badge {
-            position: absolute; left: 4px; right: 4px; bottom: 4px; background: rgba(29, 29, 29, .82);
-            color: white; font-size: .72rem; border-radius: 6px; padding: 2px 4px;
+        .card.zone-stack {
+            position: absolute;
+            left: 4px;
+            width: var(--cw);
+            height: var(--ch);
+            bottom: calc((var(--pos) - 1) * var(--strip));
+            z-index: var(--pos);
         }
-        .hand-wrap { padding: 12px; }
-        .hand-wrap h2, .route h2, .log h2 { margin: 0 0 8px; font-size: 1.15rem; text-align: center; }
-        .hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-        .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; align-items: center; justify-content: center; }
-        .route { padding: 12px; }
-        .lanes { display: flex; flex-direction: column; gap: 8px; }
-        .lane { display: flex; align-items: center; gap: 8px; }
-        .lane span { width: 110px; font-weight: bold; }
-        .steps { display: flex; flex-wrap: wrap; gap: 6px; }
-        .step {
-            width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-            background: #ddd; border: 2px solid #999; font-weight: bold;
+        .card.zone-discard {
+            position: absolute;
+            width: 50px;
+            height: 70px;
+            left: 14px;
+            top: -8px;
+            transform: rotate(90deg);
         }
-        .step.done { background: #2e9a4a; color: white; border-color: #145628; }
-        .step.current { background: var(--gold); border-color: #8a5a12; }
-        .log { padding: 12px 16px; }
-        .log ol { margin: 0; padding-left: 18px; }
-        #modal, #toastWrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 12, 6, .62); z-index: 20; padding: 16px; }
-        #toastWrap { background: transparent; align-items: flex-end; pointer-events: none; z-index: 30; }
-        .modal, .toast {
-            width: min(860px, 100%); background: var(--paper); border: 4px solid #6b3e1e; border-radius: 18px; padding: 18px;
-            max-height: min(88vh, 820px); overflow: auto;
+        .card img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+        .zone-blue { width: 100%; height: 100%; }
+        .zone-exhibit, .zone-spread { width: var(--cw); height: var(--ch); flex: none; }
+        .zone-hand {
+            width: var(--hw);
+            height: var(--hh);
+            flex: none;
+            --rot: 0deg;
+            --lift: 0px;
+            transform: rotate(var(--rot)) translateY(var(--lift));
+            transform-origin: 50% 100%;
+            transition: transform .18s ease;
         }
-        .toast { width: min(480px, 100%); background: #3d2914; color: white; border: 0; pointer-events: none; }
-        .fan { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
-        .code { font-size: 2rem; letter-spacing: .2em; text-align: center; margin: 8px 0; }
+        @media (hover: hover) {
+            .zone-hand:hover { --lift: -14px; }
+        }
+        .zone-hand.selected, .zone-hand.selected:hover {
+            --rot: 0deg;
+            --lift: -34px;
+            z-index: 30 !important;
+            border-color: var(--gold);
+            box-shadow: 0 14px 26px rgba(184, 134, 30, .45);
+        }
+        .card.chosen { border-color: var(--good); box-shadow: 0 0 0 3px rgba(47, 154, 74, .45); }
+        .card.edge-good { border-color: var(--good); box-shadow: 0 0 0 3px var(--good); }
+        .card.edge-bad { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad); }
+        .card.flying { transition: none !important; z-index: 40; }
+        .card.ghost { opacity: 0 !important; }
+
+        #exhibit, #spread {
+            position: absolute;
+            left: 50%;
+            z-index: 8;
+            width: min(980px, calc(100% - 16px));
+        }
+        #exhibit {
+            top: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 250, 240, .94);
+            border-radius: 18px;
+            padding: 10px 12px 12px;
+            box-shadow: 0 18px 44px rgba(40, 24, 8, .24);
+            text-align: center;
+        }
+        #exhibit h3 { margin: 0 0 4px; font-size: 1.05rem; }
+        #exhibit p { margin: 0 0 8px; color: var(--muted); font-size: .88rem; }
+        #exhibit .fan-row, #spread {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+        #spread { bottom: 8px; transform: translateX(-50%); pointer-events: none; }
+        #spread .card { pointer-events: auto; }
+        #exhibit .blues { margin-top: 6px; opacity: .95; }
+
+        #turnbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border-radius: 14px;
+            background: rgba(255, 250, 240, .78);
+        }
+        #turnbar.mine { background: linear-gradient(90deg, rgba(255, 236, 186, .96), rgba(255, 250, 240, .9)); }
+        #turn-copy { min-width: 0; }
+        #turn-label { font-weight: 800; font-size: 1.02rem; }
+        #turn-detail { color: var(--muted); font-size: .86rem; }
+        #turn-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+        #hand-zone { position: relative; height: calc(var(--hh) + 18px); }
+        #fan {
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding: 8px 36px 2px;
+        }
+        #hand-cover {
+            position: absolute;
+            inset: 0 12px 0;
+            z-index: 6;
+            border-radius: 18px;
+            background: rgba(32, 22, 12, .82);
+            color: #fffaf0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 8px;
+            padding: 16px;
+            backdrop-filter: blur(8px);
+        }
+        #hand-cover p { margin: 0; font-size: 1.15rem; font-weight: 750; }
+        #choices {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            top: 0;
+            z-index: 5;
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        #choices button {
+            width: 52px;
+            height: 74px;
+            padding: 0;
+            border-radius: 8px;
+            border: 2px solid rgba(20,16,12,.45);
+            overflow: hidden;
+            background: white;
+        }
+        #choices button.chosen { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(226, 179, 58, .55); }
+        #choices img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .popover {
+            position: fixed;
+            top: 84px;
+            right: 16px;
+            width: min(420px, calc(100% - 24px));
+            max-height: min(52vh, 460px);
+            overflow: auto;
+            background: rgba(255, 250, 240, .97);
+            border-radius: 16px;
+            padding: 14px 16px;
+            z-index: 30;
+            box-shadow: 0 18px 44px rgba(40, 24, 8, .22);
+        }
+        .popover h3 { margin: 0 0 8px; }
+        .popover ol, .popover ul { margin: 0; padding-left: 18px; }
+        .popover li { margin: 4px 0; }
+        #discard-pop { top: auto; bottom: 120px; right: 16px; display: flex; flex-wrap: wrap; gap: 6px; width: min(360px, calc(100% - 24px)); }
+        #discard-pop img { width: 52px; height: 74px; object-fit: cover; border-radius: 6px; }
+
+        #fx { position: fixed; inset: 0; pointer-events: none; z-index: 45; }
+        .fx-card { position: fixed; object-fit: cover; border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,.28); }
+        .fx-ring { position: fixed; width: 74px; height: 74px; border-radius: 50%; border: 3px solid rgba(226, 179, 58, .92); }
+        .fx-dust { position: fixed; width: 9px; height: 9px; border-radius: 50%; background: rgba(186, 142, 78, .9); }
+        .fx-line { position: fixed; height: 3px; border-radius: 2px; background: rgba(255,255,255,.88); }
+        .fx-bit { position: fixed; width: 8px; height: 14px; border-radius: 2px; }
+        .sheen {
+            position: absolute;
+            inset: -20% -40%;
+            background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.8) 50%, transparent 65%);
+            mix-blend-mode: screen;
+            pointer-events: none;
+        }
+        #toastWrap {
+            position: fixed;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            z-index: 70;
+            pointer-events: none;
+        }
+        .toast {
+            background: #2a2118;
+            color: white;
+            border-radius: 999px;
+            padding: 10px 16px;
+            font-weight: 700;
+            box-shadow: 0 10px 28px rgba(0,0,0,.28);
+        }
+        #win, #notice {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(28, 18, 8, .46);
+            padding: 16px;
+        }
+        .win-card {
+            width: min(440px, 100%);
+            background: #fffaf0;
+            border-radius: 24px;
+            padding: 28px 22px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0,0,0,.28);
+        }
+        .win-card p { color: var(--muted); }
+        .empty-hint { color: var(--muted); font-weight: 700; align-self: center; }
+
+        @media (max-width: 980px), (max-height: 700px) {
+            body.playing { overflow: auto; }
+            #game { height: auto; min-height: 100dvh; }
+            #top { grid-template-columns: 1fr; }
+            #route { height: 118px; }
+        }
         @media (max-width: 860px) {
-            .board { grid-template-columns: 1fr; }
-            .split { grid-template-columns: 1fr; }
+            :root { --cw: 40px; --hw: 62px; }
+            #lobby, #waiting { grid-template-columns: 1fr; margin: 12px auto; }
+            #board { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+            .area { padding: 6px 2px 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
         }
     </style>
 </head>
 <body>
+    <svg id="scenery" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="1180" cy="150" r="54" fill="#fff4c8" opacity=".95"/>
+        <circle cx="1180" cy="150" r="78" fill="#fff4c8" opacity=".28"/>
+        <path d="M0 640 C220 590 380 700 620 640 C860 580 1040 700 1440 610 L1440 900 L0 900 Z" fill="#e7b45c"/>
+        <path d="M0 700 C260 660 480 760 760 700 C1040 640 1200 760 1440 690 L1440 900 L0 900 Z" fill="#c9863a" opacity=".55"/>
+        <path d="M180 700 C180 560 230 500 250 430 C270 360 230 300 280 270 C330 300 300 390 320 450 C360 520 390 600 360 700 Z" fill="#2d5a34"/>
+        <path d="M250 430 C300 400 340 470 300 500" fill="none" stroke="#234828" stroke-width="8"/>
+        <path d="M1080 690 C1090 540 1160 470 1185 390 C1210 310 1160 250 1220 230 C1275 255 1235 350 1260 430 C1310 510 1340 600 1300 690 Z" fill="#24512f"/>
+        <rect x="0" y="820" width="1440" height="80" fill="#7aa84a" opacity=".35"/>
+    </svg>
+
     <div id="lobby">
-        <h1>Big Five</h1>
-        <p class="lede">Spot de Big Five. Eerste op 10 punten wint de safari.</p>
-        <label for="localA">Speler 1</label>
-        <input id="localA" maxlength="24" placeholder="Naam van speler 1" value="Speler 1">
-        <label for="localB">Speler 2</label>
-        <input id="localB" maxlength="24" placeholder="Naam van speler 2" value="Speler 2">
-        <div class="row">
-            <button id="localBtn" type="button">Speel op dit scherm</button>
+        <div class="brand-lockup">
+            <svg class="mark" viewBox="0 0 460 92" aria-hidden="true">
+                <g fill="none" stroke="#2a2118" stroke-width="2">
+                    <g transform="translate(8 8)">
+                        <path d="M8 28 C8 10 22 6 30 16 C38 6 52 10 52 28 C52 44 30 50 30 50 C30 50 8 44 8 28 Z" fill="#8a5a32"/>
+                        <path d="M6 20 C0 8 10 4 16 12" />
+                        <path d="M54 20 C60 8 50 4 44 12" />
+                    </g>
+                    <g transform="translate(78 10)">
+                        <ellipse cx="16" cy="22" rx="14" ry="16" fill="#9aa3a8"/>
+                        <ellipse cx="46" cy="22" rx="14" ry="16" fill="#9aa3a8"/>
+                        <circle cx="31" cy="24" r="12" fill="#b7c0c4"/>
+                        <path d="M31 34 C28 48 24 54 31 58" stroke-width="3"/>
+                    </g>
+                    <g transform="translate(168 12)">
+                        <circle cx="26" cy="24" r="20" fill="#e0a23a"/>
+                        <circle cx="18" cy="20" r="3" fill="#2a2118" stroke="none"/>
+                        <circle cx="30" cy="16" r="2.5" fill="#2a2118" stroke="none"/>
+                        <circle cx="34" cy="26" r="2.5" fill="#2a2118" stroke="none"/>
+                        <circle cx="22" cy="30" r="2" fill="#2a2118" stroke="none"/>
+                    </g>
+                    <g transform="translate(230 8)">
+                        <circle cx="28" cy="28" r="24" fill="#e2b33a"/>
+                        <circle cx="28" cy="30" r="14" fill="#f0d48a"/>
+                    </g>
+                    <g transform="translate(300 14)">
+                        <ellipse cx="28" cy="26" rx="22" ry="16" fill="#8d97a0"/>
+                        <path d="M40 18 L52 8" stroke-width="3"/>
+                        <circle cx="22" cy="24" r="2" fill="#2a2118" stroke="none"/>
+                    </g>
+                </g>
+            </svg>
+            <h1>BIG FIVE</h1>
+            <p class="lede">Spot de vijf dieren. Eerste op 10 punten wint de safari. Zelfde tafel als RamonsRaadsels, strakker neergezet.</p>
+            <details>
+                <summary>Spelregels</summary>
+                <ul>
+                    <li>54 kaarten. Wie schudt begint en klikt de trekstapel aan tot 8 kaarten. Aan het begin van elke beurt vul je weer aan tot 8.</li>
+                    <li>Eén speelvlak per beurt. Eerst 0, 1 of 2 blauwe kaarten: speciale kaart 1 onderaan, speciale kaart 2 erboven.</li>
+                    <li>Daarna minstens één gele kaart. Zebra: 2 gele, twee zebra’s: 3. Je mag eerder stoppen. Een blauwe kaart beëindigt de beurt niet.</li>
+                    <li>De gele rij stapelt van onder naar boven. Een giraffe maakt de rij 7 lang, plek 6 en 7.</li>
+                    <li>Volle rij mét de Big Five: 3 punten voor wie de laatste kaart legde. Zonder: 2 voor de tegenstander. Eerste op 10 wint.</li>
+                    <li>Krokodil dekt de gele kaart. Spotter kijkt even. IJsbeer legt open af en trekt daarna evenveel. Aasgier pakt 2 ongeziene kaarten en geeft er 2 terug.</li>
+                </ul>
+            </details>
         </div>
-        <div class="split"><span>of online, twee apparaten</span></div>
-        <label for="onlineName">Jouw naam</label>
-        <input id="onlineName" maxlength="24" placeholder="Jouw naam">
-        <div class="row">
-            <button id="createBtn" type="button">Nieuw online spel</button>
+        <div>
+            <div class="panel">
+                <h2>Op dit scherm</h2>
+                <label for="localA">Speler 1</label>
+                <input id="localA" maxlength="24" value="Speler 1">
+                <label for="localB">Speler 2</label>
+                <input id="localB" maxlength="24" value="Speler 2">
+                <div class="row"><button id="localBtn" class="btn gold" type="button">Speel op dit scherm</button></div>
+            </div>
+            <p class="split">OF ONLINE</p>
+            <div class="panel">
+                <h2>Twee laptops</h2>
+                <label for="onlineName">Jouw naam</label>
+                <input id="onlineName" maxlength="24" placeholder="Jouw naam">
+                <div class="row"><button id="createBtn" class="btn" type="button">Nieuw online spel</button></div>
+                <label for="roomInput">Roomcode</label>
+                <input id="roomInput" maxlength="6" placeholder="AB12CD" autocapitalize="characters">
+                <div class="row"><button id="joinBtn" class="btn ghost" type="button">Deelnemen</button></div>
+            </div>
         </div>
-        <label for="roomInput">Roomcode</label>
-        <input id="roomInput" maxlength="6" placeholder="Bijv. AB12CD" autocapitalize="characters">
-        <div class="row">
-            <button id="joinBtn" class="secondary" type="button">Deelnemen</button>
-        </div>
-        <details open>
-            <summary>Spelregels van RamonsRaadsels</summary>
-            <ul>
-                <li>54 kaarten: 35 gele dieren (7× Buffel, Olifant, Luipaard, Leeuw, Neushoorn), 5 gele combinatiekaarten en 14 blauwe kaarten (7 soorten × 2).</li>
-                <li>Iedereen begint met 8 kaarten. Wie schudt, begint. Na je beurt vul je weer aan tot 8. Is de trekstapel leeg, dan wordt de aflegstapel geschud.</li>
-                <li>Per beurt kies je één speelvlak. Je mag eerst 0, 1 of 2 blauwe kaarten op de vrije speciale plekken leggen (maximaal 2 per vlak, niet terugnemen) en daarna minstens één gele kaart. Elke nieuwe gele kaart dekt de vorige.</li>
-                <li>Een volle rij telt 5 kaarten, of 7 als er een giraffe ligt. Een tweede giraffe doet niets. Alleen een volle rij wordt bekeken.</li>
-                <li>Zitten alle vijf de dieren erin, dan krijgt wie de laatste kaart legde 3 punten. Zo niet, dan krijgt de tegenstander 2 punten. Combinatiekaarten tellen als beide dieren. Een kameleon kopieert een dubbele soort naar een ontbrekende soort; twee kameleons kopiëren twee soorten.</li>
-                <li>Krokodil: de gele kaart van die beurt gaat gedekt op de rij. Alleen jij weet wat het is, tot een spotter of de telling. Twee krokodillen in één beurt: maar één gele kaart.</li>
-                <li>Zebra: twee gele kaarten, of drie bij twee zebra’s. Je mag eerder stoppen. Big Five Spotter: ongeveer 10 seconden de rij bekijken en weer gedekt terugleggen. IJsbeer: zelfgekozen kaarten open afleggen en evenveel trekken. Aasgier: twee ongeziene kaarten pakken en precies twee teruggeven.</li>
-                <li>Acht blauwe kaarten op de hand leg je open weg; je trekt acht nieuwe. De eerste op 10 punten wint.</li>
-            </ul>
-        </details>
     </div>
 
     <div id="waiting" class="hidden">
         <h1>Wachten</h1>
         <p class="lede">De andere speler opent hetzelfde adres en voert deze code in.</p>
         <p class="code" id="roomCode"></p>
-        <div class="row" style="justify-content:center;">
-            <button id="copyBtn" type="button">Kopieer code</button>
+        <div class="row" style="justify-content:center;"><button id="copyBtn" class="btn gold" type="button">Kopieer code</button></div>
+    </div>
+
+    <div id="game" class="hidden">
+        <header id="top">
+            <section id="route" aria-label="Safariroute van 0 tot 10">
+                <svg id="route-svg" viewBox="0 0 640 150"></svg>
+                <div class="pawn p0" id="pawn-0">0</div>
+                <div class="pawn p1" id="pawn-1">0</div>
+            </section>
+            <section id="brand">
+                <svg class="mini-animals" viewBox="0 0 168 46" aria-hidden="true">
+                    <g fill="none" stroke="#2a2118" stroke-width="1.4">
+                        <path d="M6 24 C6 14 14 12 18 18 C22 12 30 14 30 24 C30 32 18 36 18 36 C18 36 6 32 6 24 Z" fill="#8a5a32"/>
+                        <ellipse cx="48" cy="20" rx="8" ry="10" fill="#9aa3a8"/>
+                        <ellipse cx="66" cy="20" rx="8" ry="10" fill="#9aa3a8"/>
+                        <circle cx="86" cy="22" r="10" fill="#e0a23a"/>
+                        <circle cx="112" cy="22" r="12" fill="#e2b33a"/>
+                        <ellipse cx="142" cy="22" rx="12" ry="9" fill="#8d97a0"/>
+                    </g>
+                </svg>
+                <div class="word"><strong>BIG FIVE</strong><span id="brand-sub">Safariroute naar 10</span></div>
+                <div class="piles">
+                    <button id="discard-pile" class="pile" type="button" data-action="discard" aria-label="Weglegstapel">
+                        <span class="rotator" id="discard-art"></span>
+                        <span class="pile-meta"><b id="discard-count">0</b><span>Weglegstapel</span></span>
+                    </button>
+                    <button id="draw-pile" class="pile" type="button" data-action="draw" aria-label="Trekstapel">
+                        <span class="rotator" id="draw-art">
+                            <img class="depth" data-layer="2" alt="" src="cards/55.png">
+                            <img class="depth" data-layer="1" alt="" src="cards/55.png">
+                            <img class="depth" data-layer="0" alt="" src="cards/55.png">
+                            <span id="shuffle-flag" class="hidden">Schudden</span>
+                        </span>
+                        <span class="pile-meta"><b id="draw-count">0</b><span>Trekstapel</span></span>
+                    </button>
+                </div>
+                <div id="conn"></div>
+            </section>
+        </header>
+        <div id="board">
+            <div id="opp" class="hidden"></div>
+            <div id="exhibit" class="hidden"></div>
+            <div id="spread" class="hidden"></div>
+        </div>
+        <div id="turnbar">
+            <div id="turn-copy">
+                <div id="turn-label" aria-live="polite"></div>
+                <div id="turn-detail"></div>
+            </div>
+            <div id="turn-actions"></div>
+        </div>
+        <div id="hand-zone">
+            <div id="choices" class="hidden"></div>
+            <div id="fan"></div>
+            <div id="hand-cover" class="hidden"></div>
         </div>
     </div>
 
-    <div id="gate" class="hidden">
-        <h1 id="gateTitle">Beurtwissel</h1>
-        <p class="lede" id="gateText"></p>
-        <div class="row" style="justify-content:center;">
-            <button id="gateBtn" type="button">Toon mijn kaarten</button>
-        </div>
+    <div id="log-pop" class="popover hidden"></div>
+    <div id="rules-pop" class="popover hidden">
+        <h3>Spelregels</h3>
+        <ul>
+            <li>Klik de trekstapel aan tot je 8 kaarten hebt. Elke klik trekt er één. Alles aanvullen doet het in één keer.</li>
+            <li>Kies één speelvlak. Blauwe kaarten eerst: plek 1 onderaan, plek 2 erboven. Daarna een gele kaart. Zebra laat er meer toe.</li>
+            <li>Een volle rij van 5, of 7 met giraffe, gaat open op tafel. Groen is +3 voor de speler, oranje is +2 voor de tegenstander.</li>
+            <li>Daarna vliegen de kaarten naar de weglegstapel. Eerste op 10 wint.</li>
+        </ul>
     </div>
+    <div id="discard-pop" class="popover hidden"></div>
 
-    <div id="game" class="hidden"></div>
-    <div id="modal" class="hidden"></div>
+    <div id="fx"></div>
     <div id="toastWrap" class="hidden"><div class="toast" id="toast"></div></div>
+    <div id="win" class="hidden">
+        <div class="win-card">
+            <p>Safari voltooid</p>
+            <h2 id="win-title"></h2>
+            <p id="win-sub">De eerste op 10 punten wint.</p>
+            <button class="btn gold" type="button" data-action="replay">Opnieuw spelen</button>
+        </div>
+    </div>
+    <div id="notice" class="hidden">
+        <div class="win-card">
+            <h2>Verbinding</h2>
+            <p id="notice-text"></p>
+            <button class="btn gold" type="button" data-action="replay">Naar de start</button>
+        </div>
+    </div>
 
     <script>
         const imageMap = {
@@ -226,23 +732,41 @@
         };
 
         const $ = (id) => document.getElementById(id);
+        const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let motionOK = !motionQuery.matches;
+        const onMotion = () => { motionOK = !motionQuery.matches; };
+        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotion);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotion);
+
         let mode = null;
         let localState = null;
         let unlockedPlayer = null;
         let view = null;
         let selectedId = null;
         let picked = new Set();
-        let discardOpen = false;
         let socket = null;
         let roomId = null;
+        let token = null;
+        let liveSocket = false;
+        const connectWaiters = [];
         let toastTimer = null;
         let clock = null;
-        let spotterSent = false;
+        let lastSeq = 0;
+        let booted = false;
+        let snapNext = false;
+        let celebrated = false;
+        let connLabel = '';
+        let presence = null;
+        let logOpen = false;
+        let rulesOpen = false;
+        let discardOpen = false;
+        const pool = new Map();
+        const used = new Set();
 
         function cardSrc(card) {
-            if (!card || card.hidden || card.type === 'back') return 'big%20five/55.png';
+            if (!card || card.hidden || card.showBack || card.type === 'back') return 'cards/55.png';
             let number = 55;
-            const index = parseInt(String(card.id).split('-').pop(), 10) || 0;
+            const index = card.variant != null ? card.variant : (parseInt(String(card.id).split('-').pop(), 10) || 0);
             if (card.type === 'bigfive' && imageMap[card.animal]) {
                 const list = imageMap[card.animal];
                 number = list[index % list.length];
@@ -256,51 +780,1159 @@
             return 'cards/' + number + '.png';
         }
 
+        function preload() {
+            for (let i = 1; i <= 55; i++) {
+                const img = new Image();
+                img.src = 'cards/' + i + '.png';
+            }
+        }
+
         function toast(message) {
             $('toast').textContent = message;
             $('toastWrap').classList.remove('hidden');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => $('toastWrap').classList.add('hidden'), 3600);
+            toastTimer = setTimeout(() => $('toastWrap').classList.add('hidden'), 3200);
         }
 
-        function show(id) { $(id).classList.remove('hidden'); }
+        function hint(message) {
+            toast(message);
+            const sel = document.querySelector('.card.selected, .card.chosen');
+            shake(sel || $('turnbar'));
+        }
+
+        function shake(el) {
+            if (!el || !motionOK) return;
+            el.animate([
+                { transform: 'translateX(0)' },
+                { transform: 'translateX(-7px)' },
+                { transform: 'translateX(6px)' },
+                { transform: 'translateX(-3px)' },
+                { transform: 'translateX(0)' }
+            ], { duration: 380 });
+        }
+
         function hide(id) { $(id).classList.add('hidden'); }
-
-        function el(tag, className, text) {
-            const node = document.createElement(tag);
-            if (className) node.className = className;
-            if (text != null) node.textContent = text;
-            return node;
+        function showGame() {
+            hide('lobby');
+            hide('waiting');
+            $('game').classList.remove('hidden');
+            document.body.classList.add('playing');
         }
 
-        function makeCard(card, className) {
-            const button = el('div', 'card ' + (card.color || '') + (card.faceDown ? ' facedown' : '') + (className ? ' ' + className : ''));
-            const img = document.createElement('img');
-            img.src = cardSrc(card);
-            img.alt = card.label || 'Kaart';
-            img.addEventListener('error', () => {
-                img.remove();
-                button.appendChild(el('span', 'badge', card.label || 'Kaart'));
+        function handLocked() {
+            return mode === 'local' && (!localState || unlockedPlayer !== localState.currentPlayer);
+        }
+
+        function saveSession() {
+            try {
+                sessionStorage.setItem('bf-room', roomId || '');
+                sessionStorage.setItem('bf-token', token || '');
+            } catch (error) { /* private mode */ }
+        }
+
+        function clearSession() {
+            try {
+                sessionStorage.removeItem('bf-room');
+                sessionStorage.removeItem('bf-token');
+            } catch (error) { /* private mode */ }
+            token = null;
+            roomId = null;
+        }
+
+        function routePoint(score, lane) {
+            const wave = Math.sin((score / 10) * Math.PI) * 8;
+            return {
+                x: 36 + score * 56,
+                y: lane === 0 ? 48 - wave : 108 + wave * 0.4
+            };
+        }
+
+        function buildRoute() {
+            const svg = $('route-svg');
+            const ns = 'http://www.w3.org/2000/svg';
+            function poly(lane, color) {
+                const line = document.createElementNS(ns, 'polyline');
+                line.setAttribute('fill', 'none');
+                line.setAttribute('stroke', color);
+                line.setAttribute('stroke-width', '8');
+                line.setAttribute('stroke-linecap', 'round');
+                line.setAttribute('stroke-linejoin', 'round');
+                line.setAttribute('points', Array.from({ length: 11 }, (_, i) => {
+                    const p = routePoint(i, lane);
+                    return p.x + ',' + p.y;
+                }).join(' '));
+                svg.appendChild(line);
+            }
+            poly(0, '#f2c14e');
+            poly(1, '#3d7ed0');
+            for (let lane = 0; lane < 2; lane++) {
+                for (let i = 0; i <= 10; i++) {
+                    const p = routePoint(i, lane);
+                    const dot = document.createElementNS(ns, 'circle');
+                    dot.setAttribute('cx', p.x);
+                    dot.setAttribute('cy', p.y);
+                    dot.setAttribute('r', i % 5 === 0 ? 5 : 3);
+                    dot.setAttribute('fill', '#fffaf0');
+                    dot.setAttribute('stroke', lane === 0 ? '#b8861e' : '#245a96');
+                    svg.appendChild(dot);
+                    if (i === 0 || i === 10) {
+                        const text = document.createElementNS(ns, 'text');
+                        text.setAttribute('x', p.x);
+                        text.setAttribute('y', lane === 0 ? p.y - 14 : p.y + 18);
+                        text.setAttribute('text-anchor', 'middle');
+                        text.setAttribute('font-size', '11');
+                        text.setAttribute('font-weight', '700');
+                        text.setAttribute('fill', '#5c4630');
+                        text.textContent = String(i);
+                        svg.appendChild(text);
+                    }
+                }
+            }
+        }
+
+        function buildAreas() {
+            const board = $('board');
+            for (let i = 0; i < 3; i++) {
+                const section = document.createElement('section');
+                section.className = 'area';
+                section.dataset.areaId = String(i);
+                const title = document.createElement('h3');
+                title.textContent = 'SPEELVLAK ' + (i + 1);
+                const sub = document.createElement('div');
+                sub.className = 'sub';
+                const body = document.createElement('div');
+                body.className = 'area-body';
+                const blue = document.createElement('div');
+                blue.className = 'blue-col';
+                [2, 1].forEach((slot) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'blue-slot';
+                    cell.dataset.slot = String(slot);
+                    const label = document.createElement('span');
+                    label.textContent = 'Speciale kaart ' + slot;
+                    const mount = document.createElement('div');
+                    mount.className = 'mount';
+                    cell.appendChild(label);
+                    cell.appendChild(mount);
+                    blue.appendChild(cell);
+                });
+                const yellow = document.createElement('div');
+                yellow.className = 'yellow-col';
+                yellow.dataset.areaId = String(i);
+                for (let pos = 7; pos >= 1; pos--) {
+                    const pad = document.createElement('div');
+                    pad.className = 'pad ' + (pos >= 6 ? 'giraffe' : 'yellow');
+                    pad.dataset.pos = String(pos);
+                    pad.style.setProperty('--pos', String(pos));
+                    pad.textContent = String(pos);
+                    yellow.appendChild(pad);
+                }
+                const layer = document.createElement('div');
+                layer.className = 'card-layer';
+                yellow.appendChild(layer);
+                body.appendChild(blue);
+                body.appendChild(yellow);
+                section.appendChild(title);
+                section.appendChild(sub);
+                section.appendChild(body);
+                board.appendChild(section);
+            }
+        }
+
+        function takeCard(card) {
+            let el = pool.get(card.id);
+            if (!el) {
+                el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'card';
+                el.dataset.cardId = card.id;
+                const img = document.createElement('img');
+                img.alt = '';
+                img.draggable = false;
+                img.addEventListener('error', () => {
+                    img.onerror = null;
+                    if (!String(img.src).includes('/55.png') && !String(img.src).endsWith('55.png')) img.src = 'cards/55.png';
+                });
+                el.appendChild(img);
+                pool.set(card.id, el);
+            }
+            const img = el.querySelector('img');
+            const src = cardSrc(card);
+            if (img.dataset.src !== src) {
+                img.dataset.src = src;
+                img.src = src;
+            }
+            img.alt = (card.showBack || card.hidden) ? 'Gedekte kaart' : (card.label || 'Kaart');
+            if (card.showBack && !card.hidden) {
+                const face = Object.assign({}, card, { showBack: false, hidden: false });
+                el.dataset.face = cardSrc(face);
+            } else {
+                delete el.dataset.face;
+            }
+            used.add(card.id);
+            return el;
+        }
+
+        function mount(parent, card, zone, extra) {
+            const el = takeCard(card);
+            el.dataset.zone = zone;
+            el.className = 'card zone-' + zone + (extra ? ' ' + extra : '');
+            parent.appendChild(el);
+            return el;
+        }
+
+        function sweep() {
+            pool.forEach((el, id) => {
+                if (!used.has(id) && el.parentNode) el.parentNode.removeChild(el);
             });
-            button.appendChild(img);
-            if (card.faceDown && !card.hidden) button.appendChild(el('span', 'badge', 'Gedekt'));
-            return button;
+        }
+
+        function playerName(id) {
+            const someone = view && view.players.find((item) => item.id === id);
+            return someone ? someone.name : ('Speler ' + (id + 1));
+        }
+
+        function headline() {
+            if (!view) return '';
+            if (view.phase === 'gameover') return 'Safari voltooid';
+            if (view.phase === 'refill' && view.yourTurn && !handLocked()) return 'Vul aan naar 8 kaarten';
+            if (view.phase === 'refill') return playerName(view.currentPlayer) + ' vult aan...';
+            if (view.phase === 'scoring') return view.scoring && view.scoring.success ? 'Big Five compleet' : 'Geen volledige Big Five';
+            if (handLocked()) return playerName(view.currentPlayer) + ' aan de beurt';
+            if (!view.yourTurn) return 'Wachten op tegenstander...';
+            return 'Jij bent aan de beurt';
+        }
+
+        function legalAreaIds() {
+            if (!view || !view.yourTurn || view.phase !== 'play' || handLocked()) return [];
+            const card = view.hand.find((item) => item.id === selectedId);
+            if (!card) return [];
+            const locked = view.turn.areaId;
+            return view.areas.filter((area) => {
+                if (locked != null && area.id !== locked) return false;
+                if (card.color === 'blue') {
+                    return view.turn.yellowsPlayed === 0 && view.turn.bluesPlayed < 2 && area.blues.length < 2;
+                }
+                return view.turn.yellowsPlayed < view.turn.yellowMax && area.count < area.limit;
+            }).map((area) => area.id);
+        }
+
+        function paint() {
+            if (!view) return;
+            used.clear();
+            paintRoute();
+            paintPiles();
+            paintConn();
+            paintOpp();
+            paintBoard();
+            paintExhibit();
+            paintSpread();
+            paintChoices();
+            paintHand();
+            paintCover();
+            paintTurn();
+            paintWin();
+            paintLog();
+            sweep();
+            $('rules-pop').classList.toggle('hidden', !rulesOpen);
+            $('discard-pop').classList.toggle('hidden', !discardOpen);
+            document.body.classList.toggle('dimmed', view.phase === 'aasgier-steal' && view.yourTurn);
+        }
+
+        function paintRoute() {
+            view.players.forEach((someone) => {
+                const pawn = $('pawn-' + someone.id);
+                if (!pawn) return;
+                const point = routePoint(Math.max(0, Math.min(10, someone.score)), someone.id === 0 ? 0 : 1);
+                pawn.style.left = (point.x / 640 * 100) + '%';
+                pawn.style.top = (point.y / 150 * 100) + '%';
+                pawn.textContent = String(someone.score);
+                pawn.title = someone.name + ' · ' + someone.score;
+            });
+            const you = view.players.find((item) => item.isYou) || view.players[0];
+            const other = view.players.find((item) => !item.isYou) || view.players[1];
+            $('brand-sub').textContent = you.name + ' ' + you.score + ' · ' + other.name + ' ' + other.score;
+        }
+
+        function paintPiles() {
+            $('discard-count').textContent = String(view.discardCount);
+            const drawLabel = view.refill && view.yourTurn && !handLocked()
+                ? ('Nog ' + view.refill.remaining)
+                : (view.needsShuffle ? 'Schudden' : (view.drawCount === 0 ? 'Leeg' : String(view.drawCount)));
+            $('draw-count').textContent = drawLabel;
+            $('draw-pile').classList.toggle('hot', !!(view.canDraw && view.yourTurn && !handLocked()));
+            $('shuffle-flag').textContent = view.needsShuffle ? 'Schudden' : 'Leeg';
+            $('shuffle-flag').classList.toggle('hidden', view.drawCount !== 0);
+            $('draw-art').querySelectorAll('.depth').forEach((img) => {
+                const layer = Number(img.dataset.layer);
+                img.hidden = view.drawCount <= layer;
+            });
+            const art = $('discard-art');
+            if (view.discardTop) {
+                mount(art, view.discardTop, 'discard', '');
+            }
+            if (discardOpen) {
+                const pop = $('discard-pop');
+                pop.replaceChildren();
+                const cards = view.discard.slice().reverse().slice(0, 12);
+                if (!cards.length) {
+                    const note = document.createElement('p');
+                    note.textContent = 'De weglegstapel is nog leeg.';
+                    pop.appendChild(note);
+                }
+                cards.forEach((card) => {
+                    const img = document.createElement('img');
+                    img.src = cardSrc(card);
+                    img.alt = card.label || 'Kaart';
+                    pop.appendChild(img);
+                });
+            }
+        }
+
+        function paintConn() {
+            const node = $('conn');
+            node.classList.remove('bad');
+            if (mode !== 'online') {
+                node.textContent = 'Op dit scherm';
+                return;
+            }
+            const away = presence && presence.players.find((item) => !item.connected);
+            if (connLabel) {
+                node.textContent = connLabel;
+                node.classList.add('bad');
+                return;
+            }
+            if (away) {
+                node.textContent = away.name + ' is heel even weg. We houden de safari open.';
+                node.classList.add('bad');
+                return;
+            }
+            node.textContent = 'Verbonden' + (roomId ? ' · ' + roomId : '');
+        }
+
+        function paintOpp() {
+            const row = $('opp');
+            if (mode !== 'online') {
+                row.classList.add('hidden');
+                row.replaceChildren();
+                return;
+            }
+            const other = view.players.find((item) => !item.isYou);
+            row.classList.remove('hidden');
+            const count = other ? other.handCount : 0;
+            if (row.childElementCount === count + 1 && row.dataset.count === String(count)) {
+                const label = row.querySelector('.who');
+                if (label && other) label.textContent = other.name;
+                return;
+            }
+            row.replaceChildren();
+            row.dataset.count = String(count);
+            const who = document.createElement('div');
+            who.className = 'who';
+            who.textContent = other ? other.name : 'Tegenstander';
+            row.appendChild(who);
+            for (let i = 0; i < count; i++) {
+                const img = document.createElement('img');
+                img.src = 'cards/55.png';
+                img.alt = 'Gedekte kaart van de tegenstander';
+                row.appendChild(img);
+            }
+        }
+
+        function paintBoard() {
+            const legal = new Set(legalAreaIds());
+            const card = view.hand.find((item) => item.id === selectedId);
+            view.areas.forEach((area) => {
+                const section = document.querySelector('.area[data-area-id="' + area.id + '"]');
+                const giraffe = area.blues.some((item) => item.special === 'GIRAFFE');
+                section.classList.toggle('active', view.turn.areaId === area.id && view.phase === 'play');
+                section.classList.toggle('dim', view.turn.areaId != null && view.turn.areaId !== area.id && view.phase === 'play');
+                section.classList.toggle('legal', legal.has(area.id));
+                section.querySelector('.sub').textContent = area.count + ' / ' + area.limit + (giraffe ? ' · giraffe' : '');
+                const yellow = section.querySelector('.yellow-col');
+                yellow.classList.toggle('legal', legal.has(area.id) && card && card.color === 'yellow');
+                [1, 2].forEach((slot) => {
+                    const cell = section.querySelector('.blue-slot[data-slot="' + slot + '"]');
+                    const mountPoint = cell.querySelector('.mount');
+                    const blue = area.blues[slot - 1];
+                    cell.classList.toggle('filled', !!blue);
+                    cell.classList.toggle('legal', legal.has(area.id) && card && card.color === 'blue' && !blue);
+                    if (blue && !(view.phase === 'scoring' && view.scoring && view.scoring.areaId === area.id)) {
+                        const el = mount(mountPoint, blue, 'blue', '');
+                        el.dataset.area = String(area.id);
+                        el.dataset.slot = String(slot);
+                    }
+                });
+                const layer = yellow.querySelector('.card-layer');
+                const skipStack = (view.phase === 'scoring' && view.scoring && view.scoring.areaId === area.id)
+                    || (view.phase === 'spotter' && view.yourTurn && view.spotter && view.spotter.areaId === area.id && !handLocked());
+                const present = new Set();
+                if (!skipStack) {
+                    (area.pile || []).forEach((item, index) => {
+                        const pos = item.position || index + 1;
+                        const el = mount(layer, item, 'stack', '');
+                        el.dataset.area = String(area.id);
+                        el.dataset.pos = String(pos);
+                        el.style.setProperty('--pos', String(pos));
+                        present.add(pos);
+                    });
+                }
+                yellow.querySelectorAll('.pad').forEach((pad) => {
+                    const pos = Number(pad.dataset.pos);
+                    pad.classList.toggle('gone', present.has(pos));
+                    if (pad.classList.contains('giraffe')) {
+                        pad.classList.toggle('asleep', !giraffe);
+                        pad.classList.toggle('legal-pad', false);
+                    }
+                });
+            });
+        }
+
+        function paintExhibit() {
+            const box = $('exhibit');
+            if (view.phase !== 'scoring' || !view.scoring) {
+                box.classList.add('hidden');
+                box.replaceChildren();
+                return;
+            }
+            box.classList.remove('hidden');
+            const area = view.areas[view.scoring.areaId];
+            const edge = view.scoring.success ? 'edge-good' : 'edge-bad';
+            const title = document.createElement('h3');
+            title.textContent = view.scoring.success
+                ? ('Big Five compleet · +' + view.scoring.points)
+                : ('Geen volledige Big Five · +' + view.scoring.points + ' voor de tegenstander');
+            const detail = document.createElement('p');
+            detail.textContent = view.scoring.receiverName + ' krijgt ' + view.scoring.points + ' punten. ' + (view.scoring.summary || '');
+            const row = document.createElement('div');
+            row.className = 'fan-row';
+            (area.pile || []).forEach((card, index) => {
+                const el = mount(row, card, 'exhibit', edge);
+                el.dataset.area = String(area.id);
+                el.dataset.pos = String(card.position || index + 1);
+            });
+            const blues = document.createElement('div');
+            blues.className = 'fan-row blues';
+            area.blues.forEach((card) => {
+                const el = mount(blues, card, 'exhibit', edge);
+                el.dataset.area = String(area.id);
+            });
+            const actions = document.createElement('div');
+            actions.className = 'row';
+            actions.style.justifyContent = 'center';
+            if (view.yourTurn) {
+                const done = document.createElement('button');
+                done.type = 'button';
+                done.className = 'btn gold';
+                done.dataset.action = 'scoring-done';
+                done.textContent = 'Kaarten naar weglegstapel';
+                actions.appendChild(done);
+            }
+            const auto = document.createElement('span');
+            auto.style.alignSelf = 'center';
+            auto.style.color = '#6d5336';
+            auto.appendChild(document.createTextNode('automatisch over '));
+            const tick = document.createElement('b');
+            tick.id = 'tick';
+            tick.textContent = String(view.scoring.secondsLeft);
+            auto.appendChild(tick);
+            auto.appendChild(document.createTextNode('s'));
+            actions.appendChild(auto);
+            box.replaceChildren(title, detail, row, blues, actions);
+        }
+
+        function paintSpread() {
+            const box = $('spread');
+            const active = view.phase === 'spotter' && view.yourTurn && view.spotter && !handLocked();
+            if (!active) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            const area = view.areas[view.spotter.areaId];
+            (area.pile || []).forEach((card, index) => {
+                const el = mount(box, card, 'spread', '');
+                el.dataset.area = String(area.id);
+                el.dataset.pos = String(card.position || index + 1);
+            });
+        }
+
+        function paintChoices() {
+            const box = $('choices');
+            const active = view.phase === 'aasgier-steal' && view.yourTurn && !handLocked();
+            box.classList.toggle('hidden', !active);
+            if (!active) {
+                box.replaceChildren();
+                return;
+            }
+            const choices = view.opponentChoices || [];
+            if (box.childElementCount !== choices.length) {
+                box.replaceChildren();
+                choices.forEach((choice) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.choice = String(choice.index);
+                    const img = document.createElement('img');
+                    img.src = 'cards/55.png';
+                    img.alt = 'Gedekte kaart van de tegenstander';
+                    button.appendChild(img);
+                    box.appendChild(button);
+                });
+            }
+            box.querySelectorAll('button').forEach((button) => {
+                button.classList.toggle('chosen', picked.has(Number(button.dataset.choice)));
+            });
+        }
+
+        function paintHand() {
+            const fan = $('fan');
+            if (handLocked()) {
+                fan.replaceChildren();
+                return;
+            }
+            const cards = view.hand || [];
+            fan.querySelectorAll('.empty-hint').forEach((node) => node.remove());
+            if (!cards.length) {
+                fan.replaceChildren();
+                const hintNode = document.createElement('div');
+                hintNode.className = 'empty-hint';
+                hintNode.textContent = view.phase === 'refill' ? 'Klik op de trekstapel' : 'Geen kaarten';
+                fan.appendChild(hintNode);
+                return;
+            }
+            cards.forEach((card, index) => {
+                const classes = [];
+                if (view.phase === 'play' && selectedId === card.id) classes.push('selected');
+                if ((view.phase === 'ijsbeer' || view.phase === 'aasgier-return') && picked.has(card.id)) classes.push('chosen');
+                const el = mount(fan, card, 'hand', classes.join(' '));
+                const rot = cards.length <= 1 ? 0 : (-24 + (48 * index / (cards.length - 1)));
+                el.style.setProperty('--rot', rot.toFixed(2) + 'deg');
+                el.style.marginLeft = index === 0 ? '0px' : 'calc(var(--hw) * -0.34)';
+                el.style.zIndex = String(10 + index);
+                if (classes.includes('selected') || classes.includes('chosen')) el.style.zIndex = '30';
+            });
+        }
+
+        function paintCover() {
+            const cover = $('hand-cover');
+            if (!handLocked() || !view || view.phase === 'gameover') {
+                cover.classList.add('hidden');
+                return;
+            }
+            cover.classList.remove('hidden');
+            const name = playerName(view.currentPlayer);
+            const line = view.phase === 'refill'
+                ? ('Geef door aan ' + name + ' — vul aan naar 8 kaarten')
+                : ('Geef door aan ' + name);
+            cover.replaceChildren();
+            const text = document.createElement('p');
+            text.textContent = line;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn gold';
+            button.dataset.action = 'unlock';
+            button.textContent = 'Ik ben ' + name;
+            cover.appendChild(text);
+            cover.appendChild(button);
+        }
+
+        function paintTurn() {
+            const bar = $('turnbar');
+            bar.classList.toggle('mine', !!(view.yourTurn && !handLocked() && view.phase !== 'gameover'));
+            bar.classList.toggle('wait', !view.yourTurn || handLocked());
+            $('turn-label').textContent = headline();
+            let detail = view.status || '';
+            if (view.refill && view.yourTurn && !handLocked()) {
+                detail = 'Klik op de trekstapel om aan te vullen naar 8 kaarten. Nog ' + view.refill.remaining + '.';
+            }
+            $('turn-detail').textContent = detail;
+            const actions = $('turn-actions');
+            actions.replaceChildren();
+            function add(action, label, className, disabled) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn ' + (className || 'ghost');
+                button.dataset.action = action;
+                button.textContent = label;
+                if (disabled) button.disabled = true;
+                actions.appendChild(button);
+            }
+            if (view.canDraw && view.yourTurn && !handLocked()) add('draw-all', 'Alles aanvullen', 'ghost');
+            if (view.canEndTurn && !handLocked()) add('end-turn', 'Beurt beëindigen', 'gold');
+            if (view.phase === 'ijsbeer' && view.yourTurn && !handLocked()) add('ijsbeer-discard', 'Klaar', 'gold');
+            if (view.phase === 'aasgier-return' && view.yourTurn && !handLocked()) {
+                add('aasgier-return', 'Geef ' + view.aasgierReturnCount + ' kaarten terug', 'gold', picked.size !== view.aasgierReturnCount);
+            }
+            if (view.phase === 'aasgier-steal' && view.yourTurn && !handLocked()) {
+                const needed = Math.min(2, (view.opponentChoices || []).length);
+                add('aasgier-steal', 'Pak deze kaarten', 'gold', picked.size !== needed);
+            }
+            if (view.phase === 'spotter' && view.yourTurn && !handLocked()) {
+                add('spotter-done', 'Kaarten terugzetten', 'gold');
+                const tick = document.createElement('span');
+                tick.id = 'tick';
+                tick.textContent = view.spotter ? String(view.spotter.secondsLeft) : '';
+                tick.style.alignSelf = 'center';
+                tick.style.fontWeight = '800';
+                actions.appendChild(tick);
+            }
+            add('toggle-log', 'Verloop', 'ghost');
+            add('toggle-rules', 'Regels', 'ghost');
+        }
+
+        function paintLog() {
+            const pop = $('log-pop');
+            pop.classList.toggle('hidden', !logOpen);
+            if (!logOpen) return;
+            pop.replaceChildren();
+            const title = document.createElement('h3');
+            title.textContent = 'Verloop';
+            const list = document.createElement('ol');
+            (view.log || []).forEach((line) => {
+                const item = document.createElement('li');
+                item.textContent = line;
+                list.appendChild(item);
+            });
+            if (!view.log || !view.log.length) {
+                const item = document.createElement('li');
+                item.textContent = 'De safari begint.';
+                list.appendChild(item);
+            }
+            pop.appendChild(title);
+            pop.appendChild(list);
+        }
+
+        function paintWin() {
+            if (view.phase !== 'gameover') {
+                hide('win');
+                return;
+            }
+            const winner = view.players[view.winner];
+            $('win-title').textContent = (winner ? winner.name : 'Iemand') + ' wint';
+            $('win').classList.remove('hidden');
+        }
+
+        function showWinFx() {
+            if (!motionOK || celebrated) return;
+            celebrated = true;
+            const colors = ['#e2b33a', '#2f6fba', '#2f9a4a', '#e07a32', '#f4e2bc', '#7ec8ea', '#8a5a32'];
+            for (let i = 0; i < 48; i++) {
+                const bit = document.createElement('div');
+                bit.className = 'fx-bit';
+                bit.style.left = (Math.random() * 100) + 'vw';
+                bit.style.background = colors[i % colors.length];
+                $('fx').appendChild(bit);
+                bit.animate([
+                    { transform: 'translateY(-20px) rotate(0deg)', opacity: 1 },
+                    { transform: 'translateY(78vh) rotate(' + (240 + Math.random() * 200) + 'deg)', opacity: .85 }
+                ], { duration: 1500 + Math.random() * 700, easing: 'cubic-bezier(.15,.7,.3,1)', delay: Math.random() * 180 });
+                setTimeout(() => bit.remove(), 2500);
+            }
+        }
+
+        function sync(next, opts) {
+            const snap = opts && opts.snap;
+            const incoming = (next.events || []).filter((event) => event.seq > lastSeq);
+            const before = new Map();
+            const slots = new Map();
+            if (booted && !snap && motionOK) {
+                document.querySelectorAll('.card[data-card-id]').forEach((el) => {
+                    before.set(el.dataset.cardId, {
+                        rect: el.getBoundingClientRect(),
+                        zone: el.dataset.zone,
+                        src: el.querySelector('img') ? el.querySelector('img').src : 'cards/55.png'
+                    });
+                    if (el.dataset.area && el.dataset.pos) {
+                        slots.set(el.dataset.area + ':' + el.dataset.pos, el.getBoundingClientRect());
+                    }
+                });
+            }
+            const prevPhase = view && view.phase;
+            view = next;
+            if (prevPhase !== view.phase) {
+                picked.clear();
+                selectedId = null;
+            }
+            if (selectedId && !view.hand.some((card) => card.id === selectedId)) selectedId = null;
+            incoming.forEach((event) => { if (event.seq > lastSeq) lastSeq = event.seq; });
+            showGame();
+            paint();
+            const first = !booted;
+            booted = true;
+            if (view.phase === 'gameover') showWinFx();
+            if (first || snap || !motionOK) return;
+            animate(incoming, before, slots);
+        }
+
+        function refreshLocal() {
+            if (!localState) return;
+            BigFive.tick(localState, Date.now());
+            const viewer = localState.currentPlayer;
+            sync(BigFive.viewFor(localState, viewer, Date.now()));
+            armClock();
+        }
+
+        function flip(el, from, done) {
+            const to = el.getBoundingClientRect();
+            const dx = from.left - to.left;
+            const dy = from.top - to.top;
+            const sx = from.width / Math.max(1, to.width);
+            const sy = from.height / Math.max(1, to.height);
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+                if (done) done();
+                return;
+            }
+            el.classList.add('flying');
+            const anim = el.animate([
+                { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')' },
+                { transform: 'translate(' + (dx * .5) + 'px,' + (dy * .5 - 28) + 'px) scale(' + ((sx + 1) / 2) + ',' + ((sy + 1) / 2) + ') rotate(-6deg)', offset: .55 },
+                { transform: 'translate(0,0) scale(1) rotate(0deg)' }
+            ], { duration: 560, easing: 'cubic-bezier(.18,.75,.22,1)', fill: 'both' });
+            anim.onfinish = () => {
+                el.classList.remove('flying');
+                if (done) done();
+            };
+        }
+
+        function flyClone(from, to, src, options) {
+            const opts = options || {};
+            const img = document.createElement('img');
+            img.className = 'fx-card';
+            img.src = src || 'cards/55.png';
+            img.alt = '';
+            img.style.left = from.left + 'px';
+            img.style.top = from.top + 'px';
+            img.style.width = from.width + 'px';
+            img.style.height = from.height + 'px';
+            $('fx').appendChild(img);
+            const dx = to.left + (to.width - from.width) / 2 - from.left;
+            const dy = to.top + (to.height - from.height) / 2 - from.top;
+            const endRot = opts.spin ? 90 : 0;
+            const anim = img.animate([
+                { transform: 'translate(0,0) rotate(0deg)' },
+                { transform: 'translate(' + (dx * .5) + 'px,' + (dy * .5 - 34) + 'px) rotate(8deg)', offset: .55 },
+                { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + endRot + 'deg)' }
+            ], { duration: opts.duration || 580, delay: opts.delay || 0, easing: 'cubic-bezier(.18,.7,.22,1)', fill: 'both' });
+            anim.onfinish = () => img.remove();
+            return img;
+        }
+
+        function animate(events, before, slots) {
+            const drawRect = $('draw-pile').getBoundingClientRect();
+            const discardRect = $('discard-pile').getBoundingClientRect();
+            const oppRect = $('opp').getBoundingClientRect();
+            const burstIds = new Map();
+            events.forEach((event) => {
+                const kind = effectKind(event);
+                if (kind && event.cardId) burstIds.set(event.cardId, kind);
+            });
+            document.querySelectorAll('.card[data-card-id]').forEach((el) => {
+                const prev = before.get(el.dataset.cardId);
+                if (prev && prev.zone !== 'hand' && el.dataset.zone !== 'hand' && el.dataset.zone !== 'discard') {
+                    const moved = prev.zone !== el.dataset.zone;
+                    if (moved) {
+                        flip(el, prev.rect, () => finishFlight(el, burstIds));
+                        return;
+                    }
+                }
+                if (prev && prev.zone === 'hand' && el.dataset.zone !== 'hand' && el.dataset.zone !== 'discard') {
+                    if (el.dataset.face) {
+                        const faceImg = el.querySelector('img');
+                        if (faceImg) faceImg.src = el.dataset.face;
+                    }
+                    flip(el, prev.rect, () => finishFlight(el, burstIds));
+                    return;
+                }
+                if (!prev && el.dataset.zone === 'exhibit') {
+                    const from = slots.get(el.dataset.area + ':' + el.dataset.pos);
+                    if (from) flip(el, from, () => finishFlight(el, burstIds));
+                } else if (!prev && (el.dataset.zone === 'stack' || el.dataset.zone === 'blue')) {
+                    el.classList.add('ghost');
+                    flyClone(oppRect.width ? oppRect : drawRect, el.getBoundingClientRect(), 'cards/55.png', {});
+                    setTimeout(() => el.classList.remove('ghost'), 580);
+                }
+            });
+            const draws = events.filter((event) => event.type === 'draw' && event.cardId);
+            draws.forEach((event, index) => {
+                const el = pool.get(event.cardId);
+                if (!el) return;
+                el.classList.add('ghost');
+                const img = flyClone(drawRect, el.getBoundingClientRect(), 'cards/55.png', { delay: index * 80, duration: 560 });
+                const face = el.querySelector('img') ? el.querySelector('img').src : 'cards/55.png';
+                setTimeout(() => { img.src = face; }, index * 80 + 260);
+                setTimeout(() => el.classList.remove('ghost'), index * 80 + 560);
+            });
+            events.filter((event) => event.type === 'draw' && event.hidden).forEach((event, index) => {
+                flyClone(drawRect, oppRect.width ? oppRect : drawRect, 'cards/55.png', { delay: index * 80 });
+            });
+            events.forEach((event) => {
+                if (event.type !== 'vulture-swap' || event.stage !== 'steal' || !event.stolenIds) return;
+                event.stolenIds.forEach((id, index) => {
+                    const el = pool.get(id);
+                    if (!el) return;
+                    el.classList.add('ghost');
+                    const face = el.querySelector('img') ? el.querySelector('img').src : 'cards/55.png';
+                    flyClone(oppRect.width ? oppRect : drawRect, el.getBoundingClientRect(), face, { delay: index * 90 });
+                    setTimeout(() => el.classList.remove('ghost'), index * 90 + 580);
+                });
+            });
+            events.forEach((event) => {
+                if (event.type !== 'discard-row' && event.type !== 'polar-discard') return;
+                (event.cardIds || []).forEach((id, index) => {
+                    const prev = before.get(id);
+                    const from = prev ? prev.rect : (oppRect.width ? oppRect : drawRect);
+                    const src = prev ? prev.src : 'cards/55.png';
+                    flyClone(from, discardRect, src, { delay: index * 35, spin: true });
+                });
+            });
+            if (events.some((event) => event.type === 'shuffle')) {
+                $('draw-pile').animate([
+                    { transform: 'rotate(0deg)' },
+                    { transform: 'rotate(-8deg)', offset: .3 },
+                    { transform: 'rotate(8deg)', offset: .6 },
+                    { transform: 'rotate(0deg)' }
+                ], { duration: 500 });
+            }
+            if (events.some((event) => event.type === 'spotter-peek')) {
+                const ring = document.createElement('div');
+                ring.className = 'fx-ring';
+                const board = $('board').getBoundingClientRect();
+                ring.style.left = (board.left + board.width / 2) + 'px';
+                ring.style.top = (board.top + board.height / 2) + 'px';
+                $('fx').appendChild(ring);
+                ring.animate([
+                    { transform: 'translate(-50%,-50%) scale(.4)', opacity: .8 },
+                    { transform: 'translate(-50%,-50%) scale(2.4)', opacity: 0 }
+                ], { duration: 700 });
+                setTimeout(() => ring.remove(), 760);
+            }
+        }
+
+        function finishFlight(el, burstIds) {
+            const kind = burstIds.get(el.dataset.cardId);
+            if (kind) playEffect(kind, el);
+            if (el.dataset.face && el.dataset.zone === 'stack') flipFaceDown(el);
+        }
+
+        function flipFaceDown(el) {
+            const img = el.querySelector('img');
+            if (!img || !el.dataset.face) return;
+            img.src = el.dataset.face;
+            el.animate([
+                { transform: 'rotateY(0deg)' },
+                { transform: 'rotateY(90deg)', offset: .45 },
+                { transform: 'rotateY(0deg)' }
+            ], { duration: 420 });
+            setTimeout(() => { img.src = 'cards/55.png'; }, 190);
+        }
+
+        function effectKind(event) {
+            if (event.type === 'play-blue') return event.special;
+            if (event.type === 'flip-croc') return 'KROKODIL';
+            if (event.type === 'play-yellow') {
+                if (event.faceDown) return null;
+                if (event.animals && event.animals.length > 1) return 'COMBO';
+                return event.animal;
+            }
+            return null;
+        }
+
+        function playEffect(kind, el) {
+            if (!motionOK || !el || !kind) return;
+            const rect = el.getBoundingClientRect();
+            if (kind === 'LEEUW') {
+                el.animate([
+                    { transform: 'translate(0,0) rotate(0deg)' },
+                    { transform: 'translate(-3px,1px) rotate(-2.5deg)', offset: .18 },
+                    { transform: 'translate(4px,-1px) rotate(2.6deg)', offset: .36 },
+                    { transform: 'translate(-4px,1px) rotate(-2deg)', offset: .54 },
+                    { transform: 'translate(2px,0) rotate(1deg)', offset: .74 },
+                    { transform: 'translate(0,0) rotate(0deg)' }
+                ], { duration: 780 });
+                ringAt(rect, 0);
+                ringAt(rect, 160);
+            } else if (kind === 'OLIFANT') {
+                el.animate([
+                    { transform: 'translateY(0)' },
+                    { transform: 'translateY(8px)', offset: .28 },
+                    { transform: 'translateY(-3px)', offset: .5 },
+                    { transform: 'translateY(0)' }
+                ], { duration: 640 });
+                $('board').animate([
+                    { transform: 'translateY(0)' },
+                    { transform: 'translateY(3px)', offset: .3 },
+                    { transform: 'translateY(-1px)', offset: .6 },
+                    { transform: 'translateY(0)' }
+                ], { duration: 420 });
+                dustAt(rect);
+            } else if (kind === 'NEUSHOORN') {
+                el.animate([
+                    { transform: 'translateX(0)' },
+                    { transform: 'translateX(18px)', offset: .35 },
+                    { transform: 'translateX(0)' }
+                ], { duration: 520 });
+                speedLines(rect);
+            } else if (kind === 'LUIPAARD') {
+                el.animate([
+                    { transform: 'translate(0,0) rotate(0deg)' },
+                    { transform: 'translate(10px,-20px) rotate(-8deg)', offset: .42 },
+                    { transform: 'translate(0,0) rotate(0deg)' }
+                ], { duration: 680 });
+                gleam(el);
+            } else if (kind === 'BUFFEL') {
+                el.animate([
+                    { transform: 'translateX(0)' },
+                    { transform: 'translateX(-8px)', offset: .2 },
+                    { transform: 'translateX(8px)', offset: .45 },
+                    { transform: 'translateX(-5px)', offset: .7 },
+                    { transform: 'translateX(0)' }
+                ], { duration: 720 });
+                dustAt(rect);
+            } else if (kind === 'KAMELEON') {
+                const veil = document.createElement('div');
+                veil.className = 'sheen';
+                el.appendChild(veil);
+                veil.animate([
+                    { transform: 'translateX(-30%)', filter: 'hue-rotate(0deg)' },
+                    { transform: 'translateX(30%)', filter: 'hue-rotate(140deg)' }
+                ], { duration: 760 });
+                setTimeout(() => veil.remove(), 800);
+            } else if (kind === 'KROKODIL') {
+                jaw(rect);
+            } else if (kind === 'GIRAFFE') {
+                el.animate([
+                    { transform: 'scaleY(1)' },
+                    { transform: 'scaleY(1.14)', offset: .45 },
+                    { transform: 'scaleY(1)' }
+                ], { duration: 720 });
+                document.querySelectorAll('.pad.giraffe').forEach((pad) => pad.classList.add('glow'));
+                setTimeout(() => document.querySelectorAll('.pad.giraffe').forEach((pad) => pad.classList.remove('glow')), 820);
+            } else if (kind === 'ZEBRA' || kind === 'COMBO') {
+                gleam(el);
+                setTimeout(() => gleam(el), 180);
+            } else if (kind === 'IJSBEER') {
+                const veil = document.createElement('div');
+                veil.className = 'sheen';
+                veil.style.background = 'linear-gradient(100deg, transparent 20%, rgba(210,236,255,.95) 50%, transparent 80%)';
+                el.appendChild(veil);
+                veil.animate([{ transform: 'translateX(-40%)' }, { transform: 'translateX(40%)' }], { duration: 700 });
+                setTimeout(() => veil.remove(), 740);
+            } else if (kind === 'AASGIER') {
+                el.animate([
+                    { transform: 'translateY(0) rotate(0deg)' },
+                    { transform: 'translateY(12px) rotate(5deg)', offset: .35 },
+                    { transform: 'translateY(-8px) rotate(-3deg)', offset: .7 },
+                    { transform: 'translateY(0) rotate(0deg)' }
+                ], { duration: 720 });
+            } else if (kind === 'BIG_FIVE_SPOTTER') {
+                ringAt(rect, 0);
+            }
+        }
+
+        function ringAt(rect, delay) {
+            const node = document.createElement('div');
+            node.className = 'fx-ring';
+            node.style.left = (rect.left + rect.width / 2) + 'px';
+            node.style.top = (rect.top + rect.height / 2) + 'px';
+            $('fx').appendChild(node);
+            node.animate([
+                { transform: 'translate(-50%,-50%) scale(.3)', opacity: .9 },
+                { transform: 'translate(-50%,-50%) scale(2.1)', opacity: 0 }
+            ], { duration: 700, delay: delay, easing: 'ease-out' });
+            setTimeout(() => node.remove(), 780 + delay);
+        }
+
+        function dustAt(rect) {
+            for (let i = 0; i < 8; i++) {
+                const dust = document.createElement('div');
+                dust.className = 'fx-dust';
+                dust.style.left = (rect.left + rect.width * .5) + 'px';
+                dust.style.top = (rect.bottom - 8) + 'px';
+                $('fx').appendChild(dust);
+                const dx = (i - 3.5) * 12;
+                dust.animate([
+                    { transform: 'translate(0,0) scale(1)', opacity: .8 },
+                    { transform: 'translate(' + dx + 'px,-18px) scale(.4)', opacity: 0 }
+                ], { duration: 640, easing: 'ease-out' });
+                setTimeout(() => dust.remove(), 700);
+            }
+        }
+
+        function speedLines(rect) {
+            for (let i = 0; i < 4; i++) {
+                const line = document.createElement('div');
+                line.className = 'fx-line';
+                line.style.width = (18 + i * 8) + 'px';
+                line.style.left = (rect.left - 10 - i * 8) + 'px';
+                line.style.top = (rect.top + 16 + i * 14) + 'px';
+                $('fx').appendChild(line);
+                line.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 420 });
+                setTimeout(() => line.remove(), 460);
+            }
+        }
+
+        function gleam(el) {
+            const veil = document.createElement('div');
+            veil.className = 'sheen';
+            el.appendChild(veil);
+            veil.animate([{ transform: 'translateX(-40%)' }, { transform: 'translateX(45%)' }], { duration: 520 });
+            setTimeout(() => veil.remove(), 560);
+        }
+
+        function jaw(rect) {
+            [-1, 1].forEach((dir) => {
+                const bit = document.createElement('div');
+                bit.className = 'fx-line';
+                bit.style.width = (rect.width * .7) + 'px';
+                bit.style.height = '8px';
+                bit.style.left = (rect.left + rect.width * .15) + 'px';
+                bit.style.top = (rect.top + rect.height * .5) + 'px';
+                bit.style.background = '#2a2118';
+                $('fx').appendChild(bit);
+                bit.animate([
+                    { transform: 'translateY(' + (dir * 10) + 'px)' },
+                    { transform: 'translateY(0px)', offset: .45 },
+                    { transform: 'translateY(' + (dir * 6) + 'px)' }
+                ], { duration: 420 });
+                setTimeout(() => bit.remove(), 460);
+            });
+        }
+
+        function armClock() {
+            clearInterval(clock);
+            clock = setInterval(() => {
+                if (mode === 'local' && localState && BigFive.tick(localState, Date.now())) {
+                    refreshLocal();
+                    return;
+                }
+                const node = $('tick');
+                if (!node || !view) return;
+                let until = 0;
+                if (view.phase === 'spotter' && view.spotter) until = view.spotter.until;
+                if (view.phase === 'scoring' && view.scoring) until = view.scoring.until;
+                if (until) node.textContent = String(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+            }, 250);
         }
 
         function submit(action) {
+            if (handLocked()) {
+                hint('Geef eerst het scherm door.');
+                return;
+            }
             if (mode === 'local') {
                 const result = BigFive.applyAction(localState, unlockedPlayer, action, Date.now());
                 if (!result.ok) {
-                    toast(result.error);
+                    hint(result.error);
                     return;
                 }
-                selectedId = null;
-                picked.clear();
                 refreshLocal();
                 return;
             }
             if (!socket || !roomId) return;
-            socket.emit('action', { roomId, action });
+            socket.emit('action', { roomId: roomId, action: action });
+        }
+
+        function onAction(action) {
+            if (action === 'unlock') {
+                unlockedPlayer = localState.currentPlayer;
+                paint();
+                return;
+            }
+            if (action === 'replay') {
+                clearSession();
+                location.reload();
+                return;
+            }
+            if (action === 'toggle-log') {
+                logOpen = !logOpen;
+                rulesOpen = false;
+                paintLog();
+                $('rules-pop').classList.add('hidden');
+                return;
+            }
+            if (action === 'toggle-rules') {
+                rulesOpen = !rulesOpen;
+                logOpen = false;
+                $('rules-pop').classList.toggle('hidden', !rulesOpen);
+                $('log-pop').classList.add('hidden');
+                return;
+            }
+            if (action === 'discard') {
+                discardOpen = !discardOpen;
+                paint();
+                return;
+            }
+            if (action === 'draw') {
+                if (!view || !view.canDraw) {
+                    hint(view && view.yourTurn ? 'Je kunt nu niet trekken.' : 'Het is niet jouw beurt.');
+                    return;
+                }
+                submit({ type: 'draw' });
+                return;
+            }
+            if (action === 'draw-all') {
+                submit({ type: 'draw-all' });
+                return;
+            }
+            if (action === 'end-turn') {
+                submit({ type: 'end-turn' });
+                return;
+            }
+            if (action === 'ijsbeer-discard') {
+                submit({ type: 'ijsbeer-discard', cardIds: Array.from(picked) });
+                return;
+            }
+            if (action === 'aasgier-return') {
+                submit({ type: 'aasgier-return', cardIds: Array.from(picked) });
+                return;
+            }
+            if (action === 'aasgier-steal') {
+                submit({ type: 'aasgier-steal', indices: Array.from(picked) });
+                return;
+            }
+            if (action === 'spotter-done') {
+                submit({ type: 'spotter-done' });
+                return;
+            }
+            if (action === 'scoring-done') {
+                submit({ type: 'scoring-done' });
+            }
+        }
+
+        function onHand(cardId) {
+            if (!view) return;
+            if (handLocked()) return;
+            if (!view.yourTurn) {
+                hint('Het is niet jouw beurt.');
+                return;
+            }
+            if (view.phase === 'play') {
+                selectedId = selectedId === cardId ? null : cardId;
+                paint();
+                return;
+            }
+            if (view.phase === 'ijsbeer' || view.phase === 'aasgier-return') {
+                if (picked.has(cardId)) picked.delete(cardId);
+                else {
+                    if (view.phase === 'aasgier-return' && picked.size >= view.aasgierReturnCount) return;
+                    picked.add(cardId);
+                }
+                paint();
+            }
+        }
+
+        function playOn(areaId) {
+            if (!view || handLocked()) return;
+            if (!view.yourTurn || view.phase !== 'play') {
+                if (view.phase !== 'play') hint(view.status || 'Rond eerst deze stap af.');
+                else hint('Het is niet jouw beurt.');
+                return;
+            }
+            if (!selectedId) {
+                hint('Selecteer eerst een kaart uit je hand.');
+                return;
+            }
+            submit({ type: 'play-card', cardId: selectedId, areaId: areaId });
         }
 
         function startLocal() {
@@ -311,405 +1943,154 @@
             unlockedPlayer = null;
             selectedId = null;
             picked.clear();
-            hide('lobby');
-            hide('game');
-            hide('modal');
-            openGate();
-        }
-
-        function openGate() {
-            const current = localState.players[localState.currentPlayer];
-            $('gateTitle').textContent = 'Beurt van ' + current.name;
-            $('gateText').textContent = 'Geef het scherm aan ' + current.name + '. De ander kijkt niet mee naar de hand.';
-            $('gateBtn').textContent = 'Ik ben ' + current.name;
-            show('gate');
-        }
-
-        function confirmGate() {
-            unlockedPlayer = localState.currentPlayer;
-            hide('gate');
+            booted = false;
+            lastSeq = 0;
+            celebrated = false;
             refreshLocal();
         }
 
-        function refreshLocal() {
-            if (!localState) return;
-            BigFive.tick(localState, Date.now());
-            if (localState.phase !== 'gameover' && localState.currentPlayer !== unlockedPlayer) {
-                hide('game');
-                hide('modal');
-                selectedId = null;
-                picked.clear();
-                openGate();
-                return;
-            }
-            view = BigFive.viewFor(localState, unlockedPlayer, Date.now());
-            hide('gate');
-            show('game');
-            render();
-            armClock();
-        }
-
         function connect(done) {
-            if (socket) {
+            if (socket && socket.connected) {
                 done();
                 return;
             }
+            connectWaiters.push(done);
+            if (socket) return;
             const script = document.createElement('script');
             script.src = '/socket.io/socket.io.js';
             script.onload = () => {
-                socket = io();
+                socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 700 });
+                socket.on('connect', () => {
+                    connLabel = '';
+                    if (liveSocket && token && roomId) {
+                        snapNext = true;
+                        socket.emit('rejoin', { roomId: roomId, token: token });
+                    }
+                    liveSocket = true;
+                    paintConn();
+                    const jobs = connectWaiters.splice(0);
+                    jobs.forEach((fn) => fn());
+                });
+                socket.on('disconnect', () => {
+                    connLabel = 'Verbinding weg. Opnieuw verbinden...';
+                    paintConn();
+                });
                 socket.on('roomCreated', (data) => {
                     roomId = data.roomId;
+                    token = data.token;
                     mode = 'online';
+                    saveSession();
                     $('roomCode').textContent = data.roomId;
                     hide('lobby');
-                    show('waiting');
+                    $('waiting').classList.remove('hidden');
                 });
                 socket.on('roomJoined', (data) => {
                     roomId = data.roomId;
+                    token = data.token;
                     mode = 'online';
+                    saveSession();
                     hide('lobby');
+                });
+                socket.on('rejoined', (data) => {
+                    roomId = data.roomId;
+                    token = data.token;
+                    mode = 'online';
+                    saveSession();
+                    snapNext = true;
+                    if (!data.started) {
+                        $('roomCode').textContent = data.roomId;
+                        hide('lobby');
+                        $('game').classList.add('hidden');
+                        $('waiting').classList.remove('hidden');
+                    }
                 });
                 socket.on('state', (data) => {
                     roomId = data.roomId;
-                    const nextPhase = data.view.phase;
-                    if (!view || view.phase !== nextPhase) picked.clear();
-                    view = data.view;
-                    if (selectedId && !view.hand.some((card) => card.id === selectedId)) selectedId = null;
-                    hide('lobby');
-                    hide('waiting');
-                    hide('gate');
-                    show('game');
-                    render();
+                    mode = 'online';
+                    const snap = snapNext;
+                    snapNext = false;
+                    sync(data.view, { snap: snap });
                     armClock();
                 });
-                socket.on('error', (data) => toast(data.message || 'Dat kan niet'));
-                socket.on('playerDisconnected', (data) => {
-                    toast(data.message || 'Verbinding verbroken');
-                    setTimeout(() => location.reload(), 1800);
+                socket.on('presence', (data) => {
+                    presence = data;
+                    paintConn();
                 });
-                done();
+                socket.on('error', (data) => {
+                    const message = data && data.message ? data.message : 'Dat kan niet';
+                    hint(message);
+                    if (/kamer|Room/i.test(message)) {
+                        clearSession();
+                        $('game').classList.add('hidden');
+                        $('waiting').classList.add('hidden');
+                        document.body.classList.remove('playing');
+                        $('lobby').classList.remove('hidden');
+                    }
+                });
+                socket.on('roomClosed', (data) => {
+                    clearSession();
+                    $('notice-text').textContent = (data && data.message) || 'De safari is gestopt.';
+                    $('notice').classList.remove('hidden');
+                });
             };
-            script.onerror = () => {
-                toast('Online spelen heeft de spelserver nodig. Op één scherm kan het wel meteen.');
-            };
+            script.onerror = () => hint('Online spelen heeft de spelserver nodig. Op één scherm kan het wel meteen.');
             document.head.appendChild(script);
         }
 
-        function createRoom() {
-            const playerName = $('onlineName').value.trim();
-            if (!playerName) return toast('Vul je naam in');
-            connect(() => socket.emit('createRoom', { playerName }));
-        }
-
-        function joinRoom() {
-            const playerName = $('onlineName').value.trim();
-            const code = $('roomInput').value.trim().toUpperCase();
-            if (!playerName || !code) return toast('Vul je naam en de roomcode in');
-            connect(() => socket.emit('joinRoom', { roomId: code, playerName }));
-        }
-
-        function armClock() {
-            clearInterval(clock);
-            if (!view || view.phase !== 'spotter' || !view.yourTurn) {
-                spotterSent = false;
+        document.body.addEventListener('click', (event) => {
+            const choice = event.target.closest('#choices button');
+            if (choice) {
+                const index = Number(choice.dataset.choice);
+                if (picked.has(index)) picked.delete(index);
+                else if (picked.size < 2) picked.add(index);
+                paintChoices();
+                paintTurn();
                 return;
             }
-            clock = setInterval(() => {
-                const node = $('spotterSeconds');
-                if (!view || !view.spotter) return;
-                const left = Math.max(0, Math.ceil((view.spotter.until - Date.now()) / 1000));
-                if (node) node.textContent = String(left);
-                if (left <= 0 && !spotterSent) {
-                    spotterSent = true;
-                    clearInterval(clock);
-                    submit({ type: 'spotter-done' });
-                }
-            }, 250);
-        }
-
-        function render() {
-            if (!view) return;
-            const game = $('game');
-            game.replaceChildren();
-            game.appendChild(renderTop());
-            game.appendChild(renderStatus());
-            game.appendChild(renderBoard());
-            const actions = renderActions();
-            if (actions.childNodes.length) game.appendChild(actions);
-            game.appendChild(renderHand());
-            game.appendChild(renderRoute());
-            game.appendChild(renderLog());
-            renderModal();
-        }
-
-        function renderTop() {
-            const bar = el('div', 'topbar');
-            view.players.forEach((someone) => {
-                const active = someone.id === view.currentPlayer && view.phase !== 'gameover';
-                const card = el('div', 'who' + (active ? ' active' : ''));
-                card.appendChild(el('strong', null, (someone.isYou ? 'Jij: ' : '') + someone.name));
-                card.appendChild(el('div', null, someone.score + ' punten · ' + someone.handCount + ' kaarten'));
-                bar.appendChild(card);
-            });
-            const piles = el('div', 'piles');
-            const draw = el('div', 'pile');
-            draw.appendChild(el('b', null, String(view.drawCount)));
-            draw.appendChild(el('span', null, 'trek'));
-            const discard = el('button', 'pile');
-            discard.type = 'button';
-            discard.appendChild(el('b', null, String(view.discardCount)));
-            discard.appendChild(el('span', null, 'afleg'));
-            discard.addEventListener('click', () => {
-                discardOpen = !discardOpen;
-                render();
-            });
-            piles.appendChild(draw);
-            piles.appendChild(discard);
-            if (roomId && mode === 'online') piles.appendChild(el('div', 'pile', roomId));
-            bar.appendChild(piles);
-            return bar;
-        }
-
-        function renderStatus() {
-            const status = el('div', 'status' + (view.yourTurn ? '' : ' wait'), view.status);
-            return status;
-        }
-
-        function renderBoard() {
-            const board = el('div', 'board');
-            view.areas.forEach((area) => {
-                const section = el('section', 'area');
-                if (view.turn.areaId === area.id) section.classList.add('mine');
-                if (view.turn.areaId != null && view.turn.areaId !== area.id) section.classList.add('dim');
-                const giraffe = area.blues.some((card) => card.special === 'GIRAFFE');
-                section.appendChild(el('h3', null, 'Speelvlak ' + (area.id + 1) + ' · ' + area.count + '/' + area.limit + (giraffe ? ' · giraffe' : '')));
-                const slots = el('div', 'slots');
-                for (let i = 0; i < 2; i++) {
-                    if (area.blues[i]) slots.appendChild(makeCard(area.blues[i], 'tiny'));
-                    else slots.appendChild(el('div', 'slot', 'Blauw'));
-                }
-                section.appendChild(slots);
-                const stack = el('div', 'stack');
-                if (area.top) stack.appendChild(makeCard(area.top, 'mini'));
-                else stack.appendChild(el('div', 'empty-stack', 'Gele rij'));
-                const place = area.count === 0 ? 'Nog geen gele kaart' : ('Positie ' + area.count + ' van ' + area.limit + '. Eerdere kaarten liggen gedekt.');
-                stack.appendChild(el('p', null, place));
-                section.appendChild(stack);
-                section.addEventListener('click', () => playOn(area.id));
-                board.appendChild(section);
-            });
-            return board;
-        }
-
-        function playOn(areaId) {
-            if (!view.yourTurn || view.phase !== 'play') return;
-            if (!selectedId) {
-                toast('Selecteer eerst een kaart uit je hand.');
+            const actionEl = event.target.closest('[data-action]');
+            if (actionEl) {
+                onAction(actionEl.dataset.action);
                 return;
             }
-            submit({ type: 'play-card', cardId: selectedId, areaId });
-        }
-
-        function renderActions() {
-            const bar = el('div', 'actions');
-            if (view.canEndTurn) {
-                const end = el('button', null, 'Beurt beëindigen');
-                end.type = 'button';
-                end.addEventListener('click', () => submit({ type: 'end-turn' }));
-                bar.appendChild(end);
-            }
-            if (view.phase === 'ijsbeer' && view.yourTurn) {
-                const dump = el('button', null, picked.size ? ('Leg ' + picked.size + ' kaart(en) af') : 'Geen kaarten afleggen');
-                dump.type = 'button';
-                dump.addEventListener('click', () => submit({ type: 'ijsbeer-discard', cardIds: Array.from(picked) }));
-                bar.appendChild(dump);
-            }
-            if (view.phase === 'aasgier-return' && view.yourTurn) {
-                const give = el('button', null, 'Geef ' + view.aasgierReturnCount + ' kaarten terug');
-                give.type = 'button';
-                give.disabled = picked.size !== view.aasgierReturnCount;
-                give.addEventListener('click', () => submit({ type: 'aasgier-return', cardIds: Array.from(picked) }));
-                bar.appendChild(give);
-            }
-            if (discardOpen) {
-                const panel = el('div', 'fan');
-                const cards = view.discard.slice().reverse();
-                if (!cards.length) panel.appendChild(el('p', null, 'De aflegstapel is nog leeg.'));
-                cards.forEach((card) => panel.appendChild(makeCard(card, 'tiny')));
-                bar.appendChild(panel);
-            }
-            return bar;
-        }
-
-        function renderHand() {
-            const wrap = el('section', 'hand-wrap');
-            wrap.appendChild(el('h2', null, 'Jouw hand'));
-            const hand = el('div', 'hand');
-            view.hand.forEach((card) => {
-                const node = makeCard(card, '');
-                const key = card.id;
-                const marked = (view.phase === 'play' && selectedId === key) || picked.has(key);
-                if (marked) node.classList.add('selected');
-                node.addEventListener('click', () => onHand(card));
-                hand.appendChild(node);
-            });
-            wrap.appendChild(hand);
-            return wrap;
-        }
-
-        function onHand(card) {
-            if (!view.yourTurn) return toast('Het is niet jouw beurt.');
-            if (view.phase === 'play') {
-                selectedId = selectedId === card.id ? null : card.id;
-                render();
+            const card = event.target.closest('.card[data-card-id]');
+            if (card && card.dataset.zone === 'hand') {
+                onHand(card.dataset.cardId);
                 return;
             }
-            if (view.phase === 'ijsbeer' || view.phase === 'aasgier-return') {
-                if (picked.has(card.id)) picked.delete(card.id);
-                else {
-                    if (view.phase === 'aasgier-return' && picked.size >= view.aasgierReturnCount) return;
-                    picked.add(card.id);
-                }
-                render();
-            }
-        }
+            const area = event.target.closest('[data-area-id]');
+            if (area && event.target.closest('#board')) playOn(Number(area.dataset.areaId));
+        });
 
-        function renderRoute() {
-            const wrap = el('section', 'route');
-            wrap.appendChild(el('h2', null, 'Safariroute naar 10'));
-            const lanes = el('div', 'lanes');
-            view.players.forEach((someone) => {
-                const lane = el('div', 'lane');
-                lane.appendChild(el('span', null, someone.name));
-                const steps = el('div', 'steps');
-                for (let i = 1; i <= 10; i++) {
-                    const step = el('div', 'step' + (someone.score >= i ? ' done' : '') + (someone.score === i ? ' current' : ''), String(i));
-                    steps.appendChild(step);
-                }
-                lane.appendChild(steps);
-                lanes.appendChild(lane);
-            });
-            wrap.appendChild(lanes);
-            return wrap;
-        }
-
-        function renderLog() {
-            const wrap = el('section', 'log');
-            wrap.appendChild(el('h2', null, 'Wat er gebeurde'));
-            const list = document.createElement('ol');
-            view.log.forEach((line) => list.appendChild(el('li', null, line)));
-            if (!view.log.length) list.appendChild(el('li', null, 'De safari begint.'));
-            wrap.appendChild(list);
-            return wrap;
-        }
-
-        function renderModal() {
-            const modal = $('modal');
-            modal.replaceChildren();
-            if (view.phase === 'spotter' && view.yourTurn) {
-                show('modal');
-                const box = el('div', 'modal');
-                box.appendChild(el('h2', null, 'Big Five Spotter'));
-                const line = el('p', null, 'Bekijk de rij. Daarna liggen de kaarten weer gedekt. Nog ');
-                const strong = el('strong', null, String(view.spotter.secondsLeft));
-                strong.id = 'spotterSeconds';
-                line.appendChild(strong);
-                line.appendChild(document.createTextNode(' seconden.'));
-                box.appendChild(line);
-                const fan = el('div', 'fan');
-                const area = view.areas[view.spotter.areaId];
-                (area.row || []).forEach((card) => {
-                    const wrap = el('div');
-                    wrap.appendChild(el('div', null, 'Positie ' + card.position));
-                    wrap.appendChild(makeCard(card, 'mini'));
-                    fan.appendChild(wrap);
-                });
-                if (!area.row || !area.row.length) fan.appendChild(el('p', null, 'Er ligt nog geen gele kaart.'));
-                box.appendChild(fan);
-                const done = el('button', null, 'Kaarten terugleggen');
-                done.type = 'button';
-                done.addEventListener('click', () => submit({ type: 'spotter-done' }));
-                box.appendChild(done);
-                modal.appendChild(box);
-                return;
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                logOpen = false;
+                rulesOpen = false;
+                discardOpen = false;
+                $('log-pop').classList.add('hidden');
+                $('rules-pop').classList.add('hidden');
+                $('discard-pop').classList.add('hidden');
             }
-            if (view.phase === 'aasgier-steal' && view.yourTurn) {
-                show('modal');
-                const box = el('div', 'modal');
-                box.appendChild(el('h2', null, 'Aasgier'));
-                box.appendChild(el('p', null, 'Kies 2 gesloten kaarten. Je ziet niet wat het is.'));
-                const fan = el('div', 'fan');
-                view.opponentChoices.forEach((choice) => {
-                    const back = makeCard({ hidden: true, label: 'Kaart van de tegenstander' }, 'mini');
-                    if (picked.has(choice.index)) back.classList.add('selected');
-                    back.addEventListener('click', () => {
-                        if (picked.has(choice.index)) picked.delete(choice.index);
-                        else if (picked.size < 2) picked.add(choice.index);
-                        render();
-                    });
-                    fan.appendChild(back);
-                });
-                box.appendChild(fan);
-                const take = el('button', null, 'Pak deze kaarten');
-                take.type = 'button';
-                const needed = Math.min(2, view.opponentChoices.length);
-                take.disabled = picked.size !== needed;
-                take.addEventListener('click', () => submit({ type: 'aasgier-steal', indices: Array.from(picked) }));
-                box.appendChild(take);
-                modal.appendChild(box);
-                return;
+            if (event.key === 'Enter' && document.activeElement === $('localB')) startLocal();
+            if (event.key === 'Enter' && document.activeElement === $('roomInput')) {
+                const playerName = $('onlineName').value.trim();
+                const code = $('roomInput').value.trim().toUpperCase();
+                if (!playerName || !code) hint('Vul je naam en de roomcode in');
+                else connect(() => socket.emit('joinRoom', { roomId: code, playerName: playerName }));
             }
-            if (view.phase === 'scoring') {
-                show('modal');
-                const box = el('div', 'modal');
-                box.appendChild(el('h2', null, view.scoring.success ? 'Big Five compleet' : 'Geen volledige Big Five'));
-                box.appendChild(el('p', null, view.scoring.receiverName + ' krijgt ' + view.scoring.points + ' punten.'));
-                box.appendChild(el('p', null, view.scoring.summary));
-                if (mode === 'local') box.appendChild(el('p', null, 'Laat deze rij aan beide spelers zien.'));
-                const fan = el('div', 'fan');
-                const area = view.areas[view.scoring.areaId];
-                (area.row || []).forEach((card) => {
-                    const wrap = el('div');
-                    wrap.appendChild(el('div', null, String(card.position)));
-                    wrap.appendChild(makeCard(card, 'mini'));
-                    fan.appendChild(wrap);
-                });
-                area.blues.forEach((card) => fan.appendChild(makeCard(card, 'mini')));
-                box.appendChild(fan);
-                if (view.winner != null) box.appendChild(el('p', null, view.players[view.winner].name + ' staat op 10 en wint na deze telling.'));
-                if (view.yourTurn) {
-                    const done = el('button', null, 'Doorgaan');
-                    done.type = 'button';
-                    done.addEventListener('click', () => submit({ type: 'scoring-done' }));
-                    box.appendChild(done);
-                } else {
-                    const waiting = view.players.find((someone) => someone.id === view.currentPlayer);
-                    box.appendChild(el('p', null, 'Wacht tot ' + (waiting ? waiting.name : 'de andere speler') + ' doorgaat.'));
-                }
-                modal.appendChild(box);
-                return;
-            }
-            if (view.phase === 'gameover') {
-                show('modal');
-                const box = el('div', 'modal');
-                const winner = view.players[view.winner];
-                box.appendChild(el('h2', null, (winner ? winner.name : 'Iemand') + ' wint'));
-                box.appendChild(el('p', null, 'De safari is uitgespeeld op 10 punten.'));
-                const again = el('button', null, 'Nieuw spel');
-                again.type = 'button';
-                again.addEventListener('click', () => location.reload());
-                box.appendChild(again);
-                modal.appendChild(box);
-                return;
-            }
-            hide('modal');
-        }
+        });
 
         $('localBtn').addEventListener('click', startLocal);
-        $('createBtn').addEventListener('click', createRoom);
-        $('joinBtn').addEventListener('click', joinRoom);
-        $('gateBtn').addEventListener('click', confirmGate);
+        $('createBtn').addEventListener('click', () => {
+            const playerName = $('onlineName').value.trim();
+            if (!playerName) return hint('Vul je naam in');
+            connect(() => socket.emit('createRoom', { playerName: playerName }));
+        });
+        $('joinBtn').addEventListener('click', () => {
+            const playerName = $('onlineName').value.trim();
+            const code = $('roomInput').value.trim().toUpperCase();
+            if (!playerName || !code) return hint('Vul je naam en de roomcode in');
+            connect(() => socket.emit('joinRoom', { roomId: code, playerName: playerName }));
+        });
         $('copyBtn').addEventListener('click', async () => {
             try {
                 await navigator.clipboard.writeText(roomId || '');
@@ -718,12 +2099,49 @@
                 toast('Code: ' + (roomId || ''));
             }
         });
-        $('localB').addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') startLocal();
-        });
-        $('roomInput').addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') joinRoom();
-        });
+
+        buildRoute();
+        buildAreas();
+        preload();
+
+        try {
+            const savedRoom = sessionStorage.getItem('bf-room');
+            const savedToken = sessionStorage.getItem('bf-token');
+            if (savedRoom && savedToken) {
+                roomId = savedRoom;
+                token = savedToken;
+                connect(() => {
+                    snapNext = true;
+                    socket.emit('rejoin', { roomId: roomId, token: token });
+                });
+            }
+        } catch (error) { /* private mode */ }
+
+        if (new URLSearchParams(location.search).has('debug')) {
+            globalThis.__bf = {
+                load(state) {
+                    mode = 'local';
+                    localState = state;
+                    unlockedPlayer = state.currentPlayer;
+                    booted = false;
+                    lastSeq = 0;
+                    selectedId = null;
+                    picked.clear();
+                    celebrated = false;
+                    refreshLocal();
+                },
+                unlock() {
+                    unlockedPlayer = localState.currentPlayer;
+                    paint();
+                },
+                lock() {
+                    unlockedPlayer = null;
+                    paint();
+                },
+                get state() { return localState; },
+                get view() { return view; }
+            };
+        }
     </script>
 </body>
 </html>

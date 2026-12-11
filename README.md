@@ -2,7 +2,7 @@
 
 Online en op één scherm te spelen versie van **Big Five** van RamonsRaadsels.
 
-Twee spelers leggen gele dierkaarten op drie speelvlakken en gebruiken blauwe kaarten (kameleon, krokodil, giraffe, Big Five Spotter, ijsbeer, zebra en aasgier). Een volle rij met de Big Five levert **3 punten** op voor wie de laatste kaart legde. Een volle rij zonder Big Five levert **2 punten** op voor de tegenstander. De eerste op **10 punten** wint de safari.
+Twee spelers leggen gele dierkaarten op drie speelvlakken en gebruiken blauwe kaarten (kameleon, krokodil, giraffe, Big Five Spotter, ijsbeer, zebra en aasgier). Aan het begin van je beurt klik je de trekstapel aan tot je 8 kaarten hebt. Een volle rij met de Big Five levert **3 punten** op voor wie de laatste kaart legde. Een volle rij zonder Big Five levert **2 punten** op voor de tegenstander. De eerste op **10 punten** wint de safari.
 
 ## Meteen spelen op dit scherm
 
@@ -11,9 +11,9 @@ Twee spelers leggen gele dierkaarten op drie speelvlakken en gebruiken blauwe ka
 3. Open `http://localhost:3000`
 4. Kies **Speel op dit scherm**
 
-Geef het apparaat bij elke beurt aan de andere speler. Die ziet alleen de eigen hand.
+Geef het apparaat bij elke beurt aan de andere speler. Die ziet alleen de eigen hand en vult aan door op de trekstapel te klikken.
 
-`npm test` controleert het deck, de beurten, de speciale kaarten en de puntentelling.
+`npm test` controleert het deck, de beurten, de aanvul-fase, de events, de speciale kaarten en de puntentelling.
 
 ## Online tegen elkaar
 
