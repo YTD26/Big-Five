@@ -44,6 +44,7 @@
     const WIN_SCORE = 10;
     const HAND_SIZE = 8;
     const SPOTTER_MS = 10000;
+    const SCORING_MS = 6000;
 
     function createDeck() {
         const deck = [];
@@ -121,7 +122,6 @@
         const names = (opts.names || ['Speler 1', 'Speler 2']).slice(0, 2);
         while (names.length < 2) names.push('Speler ' + (names.length + 1));
         const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
-        const now = opts.now || Date.now();
 
         let hands;
         let drawPile;
@@ -132,7 +132,7 @@
             discard = (opts.discard || []).map(cloneCard);
         } else {
             const cards = opts.deck ? opts.deck.map(cloneCard) : shuffle(createDeck(), rng);
-            hands = [cards.splice(0, HAND_SIZE), cards.splice(0, HAND_SIZE)];
+            hands = [[], []];
             drawPile = cards;
             discard = [];
         }
@@ -156,16 +156,49 @@
             spotterUntil: 0,
             spotterArea: null,
             scoring: null,
-            aasgierReturnCount: 0
+            scoringUntil: 0,
+            aasgierReturnCount: 0,
+            ijsbeerLeft: 0,
+            blueDumps: 0,
+            eventSeq: 0,
+            lastActionEvents: []
         };
 
-        if (!opts.skipStartEffects) beginTurn(state, now);
+        if (!opts.skipStartEffects) beginTurn(state);
         return state;
     }
 
     function log(state, message) {
         state.log.unshift(message);
         if (state.log.length > 24) state.log.length = 24;
+    }
+
+    function pushEvent(state, event) {
+        state.eventSeq = (state.eventSeq || 0) + 1;
+        if (!state.lastActionEvents) state.lastActionEvents = [];
+        state.lastActionEvents.push(Object.assign({ seq: state.eventSeq }, event));
+    }
+
+    function forViewer(event, viewerId) {
+        const copy = Object.assign({}, event);
+        if (Array.isArray(event.animals)) copy.animals = event.animals.slice();
+        if (Array.isArray(event.cardIds)) copy.cardIds = event.cardIds.slice();
+        if (Array.isArray(event.stolenIds)) copy.stolenIds = event.stolenIds.slice();
+        if (Array.isArray(event.returnedIds)) copy.returnedIds = event.returnedIds.slice();
+        const hideDraw = event.type === 'draw' && event.playerId !== viewerId;
+        const hideFace = (event.type === 'play-yellow' && event.faceDown && event.playerId !== viewerId)
+            || (event.type === 'flip-croc' && event.playerId !== viewerId);
+        if (hideDraw || hideFace) {
+            delete copy.cardId;
+            delete copy.animal;
+            delete copy.animals;
+            copy.hidden = true;
+        }
+        if (event.type === 'vulture-swap' && event.stage === 'steal' && event.playerId !== viewerId) {
+            delete copy.stolenIds;
+            copy.hidden = true;
+        }
+        return copy;
     }
 
     function other(playerId) {
@@ -257,24 +290,28 @@
         return NAMES[played.special] || 'speciale kaart';
     }
 
-    function drawOne(state, playerId) {
+    function cardsRemain(state) {
+        return state.drawPile.length > 0 || state.discard.length > 0;
+    }
+
+    function drawOne(state, playerId, reason) {
         if (state.drawPile.length === 0) {
             if (state.discard.length === 0) return false;
             state.drawPile = shuffle(state.discard, state.rng);
             state.discard = [];
+            pushEvent(state, { type: 'shuffle' });
             log(state, 'De trekstapel is op. De aflegstapel wordt geschud en is de nieuwe trekstapel.');
         }
         const drawn = state.drawPile.shift();
         if (!drawn) return false;
         player(state, playerId).hand.push(drawn);
+        pushEvent(state, {
+            type: 'draw',
+            playerId: playerId,
+            cardId: drawn.id,
+            reason: reason || 'refill'
+        });
         return true;
-    }
-
-    function refill(state, playerId) {
-        const hand = player(state, playerId).hand;
-        while (hand.length < HAND_SIZE) {
-            if (!drawOne(state, playerId)) break;
-        }
     }
 
     function discardCard(state, played) {
@@ -284,37 +321,55 @@
     }
 
     function resolveEightBlue(state) {
+        if (state.winner != null) return;
         const current = player(state, state.currentPlayer);
-        let guard = 0;
-        while (
-            current.hand.length === HAND_SIZE &&
-            current.hand.every(isBlue) &&
-            guard < 6
-        ) {
-            const dumped = current.hand.splice(0, current.hand.length);
-            dumped.forEach((played) => discardCard(state, played));
-            refill(state, state.currentPlayer);
-            log(state, current.name + ' heeft 8 blauwe kaarten, legt ze open af en trekt nieuwe kaarten.');
-            guard += 1;
-        }
+        if (current.hand.length !== HAND_SIZE || !current.hand.every(isBlue)) return;
+        if ((state.blueDumps || 0) >= 6) return;
+        state.blueDumps = (state.blueDumps || 0) + 1;
+        const dumped = current.hand.splice(0, current.hand.length);
+        dumped.forEach((played) => discardCard(state, played));
+        log(state, current.name + ' heeft 8 blauwe kaarten, legt ze open af en trekt nieuwe kaarten.');
+        state.phase = cardsRemain(state) ? 'refill' : 'play';
     }
 
     function beginTurn(state) {
         if (state.winner != null) return;
-        refill(state, state.currentPlayer);
+        state.blueDumps = 0;
+        state.ijsbeerLeft = 0;
+        const current = player(state, state.currentPlayer);
+        if (current.hand.length < HAND_SIZE && cardsRemain(state)) {
+            state.phase = 'refill';
+            return;
+        }
+        state.phase = 'play';
+        resolveEightBlue(state);
+    }
+
+    function completeDrawPhase(state) {
+        if (state.phase === 'ijsbeer-draw') {
+            if (state.ijsbeerLeft > 0 && cardsRemain(state)) return;
+            state.ijsbeerLeft = 0;
+            state.phase = 'play';
+            resolveEightBlue(state);
+            return;
+        }
+        if (state.phase !== 'refill') return;
+        const current = player(state, state.currentPlayer);
+        if (current.hand.length < HAND_SIZE && cardsRemain(state)) return;
+        state.phase = 'play';
         resolveEightBlue(state);
     }
 
     function finishTurn(state) {
-        const finished = state.currentPlayer;
-        refill(state, finished);
-        state.currentPlayer = other(finished);
+        state.currentPlayer = other(state.currentPlayer);
         state.turn = freshTurn();
         state.phase = 'play';
         state.spotterArea = null;
         state.spotterUntil = 0;
         state.scoring = null;
+        state.scoringUntil = 0;
         state.aasgierReturnCount = 0;
+        state.ijsbeerLeft = 0;
         beginTurn(state);
     }
 
@@ -324,12 +379,13 @@
         if (who.score >= WIN_SCORE) state.winner = receiverId;
     }
 
-    function beginScoring(state, area) {
+    function beginScoring(state, area, now) {
         const success = isRowComplete(area);
         const receiverId = success ? state.currentPlayer : other(state.currentPlayer);
         const points = success ? 3 : 2;
         award(state, receiverId, points);
         state.phase = 'scoring';
+        state.scoringUntil = now + SCORING_MS;
         state.scoring = {
             areaId: area.id,
             success,
@@ -343,8 +399,17 @@
         } else {
             log(state, 'Geen volledige Big Five op speelvlak ' + (area.id + 1) + '. ' + who.name + ' krijgt 2 punten. ' + state.scoring.summary + '.');
         }
+        pushEvent(state, {
+            type: 'score-row',
+            areaId: area.id,
+            success: success,
+            points: points,
+            receiverId: receiverId,
+            playerId: state.currentPlayer
+        });
         if (state.winner != null) {
             log(state, player(state, state.winner).name + ' bereikt 10 punten en wint de safari.');
+            pushEvent(state, { type: 'win', playerId: state.winner, name: player(state, state.winner).name });
         }
     }
 
@@ -353,6 +418,8 @@
         if (!scoring) return;
         const area = areaById(state, scoring.areaId);
         if (!area) return;
+        const cardIds = area.row.map((played) => played.id).concat(area.blues.map((played) => played.id));
+        pushEvent(state, { type: 'discard-row', areaId: area.id, cardIds: cardIds });
         area.row.splice(0).forEach((played) => discardCard(state, played));
         area.blues.splice(0).forEach((played) => discardCard(state, played));
     }
@@ -361,37 +428,78 @@
         return { ok: false, error: message };
     }
 
-    function ok() {
-        return { ok: true };
+    function ok(state) {
+        return { ok: true, events: (state.lastActionEvents || []).map((event) => Object.assign({}, event)) };
     }
 
     function tick(state, now) {
         if (state.phase === 'spotter' && now >= state.spotterUntil) {
+            state.lastActionEvents = [];
             state.phase = 'play';
             state.spotterArea = null;
             state.spotterUntil = 0;
             log(state, 'De kaarten van de Big Five Spotter liggen weer gedekt terug.');
             return true;
         }
+        if (state.phase === 'scoring' && state.scoringUntil && now >= state.scoringUntil) {
+            state.lastActionEvents = [];
+            scoringDone(state);
+            return true;
+        }
         return false;
+    }
+
+    function drawAction(state, playerId, all) {
+        if (state.phase !== 'refill' && state.phase !== 'ijsbeer-draw') {
+            return fail('Je kunt nu niet trekken');
+        }
+        const reason = state.phase === 'ijsbeer-draw' ? 'ijsbeer' : 'refill';
+        const room = state.phase === 'ijsbeer-draw'
+            ? state.ijsbeerLeft
+            : HAND_SIZE - player(state, playerId).hand.length;
+        if (room <= 0) return fail('Je hand is al vol');
+        const times = all ? room : 1;
+        let got = 0;
+        for (let i = 0; i < times; i++) {
+            if (!drawOne(state, playerId, reason)) break;
+            got += 1;
+            if (state.phase === 'ijsbeer-draw') state.ijsbeerLeft -= 1;
+        }
+        if (got === 0) return fail('Er zijn geen kaarten meer om te trekken');
+        completeDrawPhase(state);
+        return ok(state);
     }
 
     function applyAction(state, playerId, action, now) {
         const at = now == null ? Date.now() : now;
+        state.lastActionEvents = [];
         tick(state, at);
         if (!action || typeof action.type !== 'string') return fail('Ongeldige actie');
+
+        if (action.type === 'scoring-done') {
+            if (state.phase !== 'scoring') return ok(state);
+            if (playerId !== state.currentPlayer) return fail('Het is niet jouw beurt');
+            return scoringDone(state);
+        }
+        if (action.type === 'spotter-done') {
+            if (state.phase !== 'spotter') return ok(state);
+            if (playerId !== state.currentPlayer) return fail('Het is niet jouw beurt');
+            return spotterDone(state, playerId);
+        }
+
         if (state.phase === 'gameover' || (state.winner != null && state.phase !== 'scoring')) {
             return fail('Het spel is afgelopen');
         }
         if (playerId !== state.currentPlayer) return fail('Het is niet jouw beurt');
 
+        if (action.type === 'draw' || action.type === 'draw-all') {
+            return drawAction(state, playerId, action.type === 'draw-all');
+        }
         if (action.type === 'play-card') return playCard(state, playerId, action, at);
         if (action.type === 'end-turn') return endTurn(state, playerId);
         if (action.type === 'aasgier-steal') return aasgierSteal(state, playerId, action.indices);
         if (action.type === 'aasgier-return') return aasgierReturn(state, playerId, action.cardIds);
         if (action.type === 'ijsbeer-discard') return ijsbeerDiscard(state, playerId, action.cardIds);
-        if (action.type === 'spotter-done') return spotterDone(state, playerId);
-        if (action.type === 'scoring-done') return scoringDone(state, playerId);
         return fail('Onbekende actie');
     }
 
@@ -404,7 +512,7 @@
         if (index < 0) return fail('Die kaart zit niet in je hand');
         const played = hand[index];
         if (isBlue(played)) return playBlue(state, playerId, hand, index, played, area, now);
-        if (isYellow(played)) return playYellow(state, playerId, hand, index, played, area);
+        if (isYellow(played)) return playYellow(state, playerId, hand, index, played, area, now);
         return fail('Deze kaart kan niet gespeeld worden');
     }
 
@@ -440,6 +548,14 @@
         if (played.special === 'KROKODIL') state.turn.crocsPlayed += 1;
 
         log(state, who.name + ' legt ' + cardLabel(played) + ' bij speelvlak ' + (area.id + 1) + '.');
+        pushEvent(state, {
+            type: 'play-blue',
+            playerId: playerId,
+            cardId: played.id,
+            areaId: area.id,
+            slot: area.blues.length,
+            special: played.special
+        });
 
         if (played.special === 'AASGIER') {
             const opponent = player(state, other(playerId));
@@ -448,23 +564,24 @@
             } else {
                 state.phase = 'aasgier-steal';
             }
-            return ok();
+            return ok(state);
         }
         if (played.special === 'IJSBEER') {
             state.phase = 'ijsbeer';
-            return ok();
+            return ok(state);
         }
         if (played.special === 'BIG_FIVE_SPOTTER') {
             state.phase = 'spotter';
             state.spotterArea = area.id;
             state.spotterUntil = now + SPOTTER_MS;
             log(state, who.name + ' bekijkt de rij ongeveer 10 seconden en legt de kaarten daarna weer gedekt terug.');
-            return ok();
+            pushEvent(state, { type: 'spotter-peek', playerId: playerId, areaId: area.id, until: state.spotterUntil });
+            return ok(state);
         }
-        return ok();
+        return ok(state);
     }
 
-    function playYellow(state, playerId, hand, index, played, area) {
+    function playYellow(state, playerId, hand, index, played, area, now) {
         const max = yellowMax(state.turn);
         if (state.turn.yellowsPlayed >= max) {
             return fail('Je mag deze beurt geen extra gele kaart meer leggen');
@@ -488,13 +605,33 @@
         } else {
             log(state, who.name + ' legt ' + cardLabel(played) + ' op positie ' + area.row.length + ' van speelvlak ' + (area.id + 1) + '.');
         }
+        pushEvent(state, {
+            type: 'play-yellow',
+            playerId: playerId,
+            cardId: played.id,
+            areaId: area.id,
+            position: area.row.length,
+            faceDown: !!played.faceDown,
+            animal: played.animal || null,
+            animals: played.animals ? played.animals.slice() : null
+        });
+        if (played.faceDown) {
+            pushEvent(state, {
+                type: 'flip-croc',
+                playerId: playerId,
+                cardId: played.id,
+                areaId: area.id,
+                position: area.row.length,
+                faceDown: true
+            });
+        }
 
         if (area.row.length >= rowLimit(area)) {
-            beginScoring(state, area);
-            return ok();
+            beginScoring(state, area, now);
+            return ok(state);
         }
         if (state.turn.yellowsPlayed >= max) finishTurn(state);
-        return ok();
+        return ok(state);
     }
 
     function endTurn(state, playerId) {
@@ -505,7 +642,7 @@
             }
         }
         finishTurn(state);
-        return ok();
+        return ok(state);
     }
 
     function aasgierSteal(state, playerId, indices) {
@@ -529,7 +666,14 @@
         state.aasgierReturnCount = stolen.length;
         state.phase = stolen.length === 0 ? 'play' : 'aasgier-return';
         log(state, player(state, playerId).name + ' pakt ' + stolen.length + ' ongeziene kaarten met de aasgier.');
-        return ok();
+        pushEvent(state, {
+            type: 'vulture-swap',
+            stage: 'steal',
+            playerId: playerId,
+            stolenIds: stolen.map((played) => played.id),
+            count: stolen.length
+        });
+        return ok(state);
     }
 
     function aasgierReturn(state, playerId, cardIds) {
@@ -554,7 +698,14 @@
         state.aasgierReturnCount = 0;
         state.phase = 'play';
         log(state, player(state, playerId).name + ' geeft ' + needed + ' kaarten terug.');
-        return ok();
+        pushEvent(state, {
+            type: 'vulture-swap',
+            stage: 'return',
+            playerId: playerId,
+            returnedIds: returning.map((played) => played.id),
+            count: needed
+        });
+        return ok(state);
     }
 
     function ijsbeerDiscard(state, playerId, cardIds) {
@@ -570,15 +721,23 @@
         }
         dumped.forEach((played) => hand.splice(hand.indexOf(played), 1));
         dumped.forEach((played) => discardCard(state, played));
-        let drawn = 0;
-        for (let i = 0; i < dumped.length; i++) {
-            if (drawOne(state, playerId)) drawn += 1;
-        }
-        state.phase = 'play';
         const names = dumped.map(cardLabel);
         const shown = names.length ? names.join(', ') : 'geen kaarten';
-        log(state, player(state, playerId).name + ' legt met de ijsbeer open af: ' + shown + ', en trekt ' + drawn + ' nieuwe.');
-        return ok();
+        state.ijsbeerLeft = dumped.length;
+        if (dumped.length === 0 || !cardsRemain(state)) {
+            state.ijsbeerLeft = 0;
+            state.phase = 'play';
+        } else {
+            state.phase = 'ijsbeer-draw';
+        }
+        log(state, player(state, playerId).name + ' legt met de ijsbeer open af: ' + shown + ', en trekt er ' + state.ijsbeerLeft + ' voor terug.');
+        pushEvent(state, {
+            type: 'polar-discard',
+            playerId: playerId,
+            cardIds: dumped.map((played) => played.id),
+            draw: state.ijsbeerLeft
+        });
+        return ok(state);
     }
 
     function spotterDone(state, playerId) {
@@ -588,7 +747,7 @@
         state.spotterArea = null;
         state.spotterUntil = 0;
         log(state, 'De kaarten liggen weer gedekt terug. Opnieuw kijken kan alleen met een tweede spotter.');
-        return ok();
+        return ok(state);
     }
 
     function scoringDone(state) {
@@ -598,10 +757,12 @@
         if (state.winner != null) {
             state.phase = 'gameover';
             state.turn = freshTurn();
-            return ok();
+            state.scoring = null;
+            state.scoringUntil = 0;
+            return ok(state);
         }
         finishTurn(state);
-        return ok();
+        return ok(state);
     }
 
     function exportCard(played) {
@@ -631,6 +792,28 @@
         };
     }
 
+    function presentPileCard(played, area, index, viewerId, reveal) {
+        const isTop = index === area.row.length - 1;
+        const secret = played.faceDown && played.placedBy !== viewerId;
+        if (!reveal && secret) {
+            const covered = coveredCard(area.id, index);
+            covered.position = index + 1;
+            return covered;
+        }
+        const shown = exportCard(played);
+        shown.position = index + 1;
+        shown.variant = parseInt(String(played.id).split('-').pop(), 10) || 0;
+        shown.faceDown = !!played.faceDown;
+        shown.showBack = !!played.faceDown && !reveal;
+        if (!reveal && !isTop) {
+            shown.id = 'strip-' + area.id + '-' + index;
+            shown.label = 'Gedekte kaart';
+            shown.strip = true;
+            if (played.faceDown) shown.showBack = true;
+        }
+        return shown;
+    }
+
     function presentTop(played, area, viewerId, reveal) {
         const index = area.row.length - 1;
         if (!reveal && played.faceDown && played.placedBy !== viewerId) {
@@ -655,6 +838,7 @@
             limit: rowLimit(area),
             count: area.row.length,
             top: top ? presentTop(top, area, viewerId, reveal) : null,
+            pile: area.row.map((played, index) => presentPileCard(played, area, index, viewerId, reveal)),
             row: reveal ? area.row.map((played, index) => {
                 const shown = exportCard(played);
                 shown.faceDown = !!played.faceDown;
@@ -677,6 +861,10 @@
             return player(state, state.winner).name + ' wint de safari met 10 punten.';
         }
         if (state.currentPlayer !== playerId) {
+            if (state.phase === 'refill') return current.name + ' vult aan...';
+            if (state.phase === 'ijsbeer' || state.phase === 'ijsbeer-draw') return current.name + ' gebruikt de ijsbeer...';
+            if (state.phase === 'aasgier-steal') return 'Tegenstander kiest 2 kaarten...';
+            if (state.phase === 'aasgier-return') return current.name + ' geeft kaarten terug...';
             if (state.phase === 'spotter') return current.name + ' bekijkt de rij met de Big Five Spotter.';
             if (state.phase === 'scoring' && state.scoring) {
                 const receiver = player(state, state.scoring.receiverId);
@@ -684,6 +872,10 @@
                 return headline + receiver.name + ' krijgt ' + state.scoring.points + ' punten.';
             }
             return current.name + ' is aan de beurt.';
+        }
+        if (state.phase === 'refill') return 'Klik op de trekstapel om aan te vullen naar 8 kaarten.';
+        if (state.phase === 'ijsbeer-draw') {
+            return 'Klik op de trekstapel om ' + state.ijsbeerLeft + ' kaart(en) te trekken.';
         }
         if (state.phase === 'scoring' && state.scoring) {
             const receiver = player(state, state.scoring.receiverId);
@@ -744,6 +936,15 @@
                 yellowMax: yellowMax(state.turn)
             },
             canEndTurn: canEndTurn(state, viewerId),
+            canDraw: state.currentPlayer === viewerId && (state.phase === 'refill' || state.phase === 'ijsbeer-draw'),
+            needsShuffle: state.drawPile.length === 0 && state.discard.length > 0,
+            refill: (state.phase === 'refill' || state.phase === 'ijsbeer-draw') ? {
+                mode: state.phase,
+                remaining: state.phase === 'ijsbeer-draw'
+                    ? state.ijsbeerLeft
+                    : Math.max(0, HAND_SIZE - player(state, state.currentPlayer).hand.length)
+            } : null,
+            events: (state.lastActionEvents || []).map((event) => forViewer(event, viewerId)),
             spotter: state.phase === 'spotter' ? {
                 areaId: state.spotterArea,
                 until: state.spotterUntil,
@@ -755,7 +956,9 @@
                 points: state.scoring.points,
                 receiverId: state.scoring.receiverId,
                 receiverName: player(state, state.scoring.receiverId).name,
-                summary: state.scoring.summary
+                summary: state.scoring.summary,
+                until: state.scoringUntil,
+                secondsLeft: Math.max(0, Math.ceil((state.scoringUntil - at) / 1000))
             } : null,
             aasgierReturnCount: state.phase === 'aasgier-return' && viewerId === state.currentPlayer
                 ? state.aasgierReturnCount
@@ -783,6 +986,7 @@
         WIN_SCORE,
         HAND_SIZE,
         SPOTTER_MS,
+        SCORING_MS,
         createDeck,
         createGame,
         applyAction,

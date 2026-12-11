@@ -38,7 +38,18 @@ function gameFrom(options) {
     });
 }
 
+function ready(state, now) {
+    const at = now == null ? 5000 : now;
+    let guard = 0;
+    while ((state.phase === 'refill' || state.phase === 'ijsbeer-draw') && guard < 4) {
+        const fill = BigFive.applyAction(state, state.currentPlayer, { type: 'draw-all' }, at);
+        assert.equal(fill.ok, true, fill.error || 'aanvullen mislukt');
+        guard += 1;
+    }
+}
+
 function play(state, cardId, areaId, now) {
+    ready(state, now);
     return BigFive.applyAction(state, state.currentPlayer, {
         type: 'play-card',
         cardId,
@@ -56,8 +67,9 @@ function bramYellow(state) {
     assert.ok(card, 'Bram heeft geen gele kaart');
     const result = play(state, card.id, 1);
     assert.equal(result.ok, true, result.error);
-    assert.equal(state.phase, 'play');
     assert.equal(state.currentPlayer, 0);
+    assert.equal(state.scoring, null);
+    assert.ok(state.phase === 'play' || state.phase === 'refill');
 }
 
 function annaCards(state, ids) {
@@ -122,18 +134,35 @@ test('het deck heeft 54 kaarten volgens het uitlegboek', () => {
     assert.ok(deck.every((card) => card.color === (card.type === 'special' ? 'blue' : 'yellow')));
 });
 
-test('wie schudt begint en beide spelers krijgen 8 kaarten', () => {
+test('wie schudt begint en vult actief aan tot 8 kaarten', () => {
     const state = BigFive.createGame({ names: ['Anna', 'Bram'], rng: () => 0.3 });
     assert.equal(state.currentPlayer, 0);
+    assert.equal(state.phase, 'refill');
+    assert.equal(state.players[0].hand.length, 0);
+    assert.equal(state.players[1].hand.length, 0);
+    assert.equal(state.drawPile.length, 54);
+    assert.match(BigFive.viewFor(state, 0, 1000).status, /trekstapel/);
+    assert.match(BigFive.viewFor(state, 1, 1000).status, /vult aan/);
+
+    const one = BigFive.applyAction(state, 0, { type: 'draw' }, 1000);
+    assert.equal(one.ok, true);
+    assert.equal(one.events[0].type, 'draw');
+    assert.equal(one.events[0].cardId, state.players[0].hand[0].id);
+    const hiddenDraw = BigFive.viewFor(state, 1, 1000);
+    assert.equal(JSON.stringify(hiddenDraw.events).includes(state.players[0].hand[0].id), false);
+    assert.equal(hiddenDraw.events[0].hidden, true);
+    assert.equal(BigFive.applyAction(state, 0, { type: 'play-card', cardId: 'nope', areaId: 0 }, 1000).ok, false);
+
+    ready(state, 1000);
+    assert.equal(state.phase, 'play');
     assert.equal(state.players[0].hand.length, 8);
-    assert.equal(state.players[1].hand.length, 8);
-    assert.equal(state.drawPile.length, 38);
+    assert.equal(state.players[1].hand.length, 0);
     const hidden = state.drawPile[0].id;
     const view = BigFive.viewFor(state, 0, 1000);
     assert.equal(JSON.stringify(view).includes(hidden), false);
     assert.equal(view.hand.length, 8);
-    assert.equal(view.players[1].handCount, 8);
-    assert.equal(view.drawCount, 38);
+    assert.equal(view.refill, null);
+    assert.equal(BigFive.applyAction(state, 0, { type: 'draw' }, 1000).ok, false);
 });
 
 test('een beurt blijft op één speelvlak, met maximaal twee blauwe kaarten vóór de gele', () => {
@@ -155,14 +184,16 @@ test('een beurt blijft op één speelvlak, met maximaal twee blauwe kaarten vó�
     assert.equal(play(state, 'bf-OLIFANT-0', 0).ok, true);
     assert.equal(state.currentPlayer, 1);
     assert.equal(state.areas[0].row.map((card) => card.animal).join(','), 'LEEUW,OLIFANT');
-    assert.equal(state.players[0].hand.length, 8);
+    // Aanvullen wacht tot het begin van Anna's volgende beurt.
+    assert.equal(state.players[0].hand.length, 4);
+    assert.equal(state.phase, 'play');
 });
 
 function endTurn(state) {
     return act(state, { type: 'end-turn' });
 }
 
-test('zonder zebra gaat de beurt na één gele kaart weg en wordt aangevuld tot 8', () => {
+test('zonder zebra gaat de beurt na één gele kaart weg en vul je later actief aan', () => {
     const state = gameFrom({
         p0: ['bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2', 'bf-BUFFEL-3'],
         p1: series('OLIFANT', 6, 1).concat(['combo-0', 'bf-LUIPAARD-1']),
@@ -170,13 +201,23 @@ test('zonder zebra gaat de beurt na één gele kaart weg en wordt aangevuld tot 
     });
     assert.equal(play(state, 'bf-LEEUW-0', 2).ok, true);
     assert.equal(state.currentPlayer, 1);
-    assert.equal(state.players[0].hand.some((card) => card.id === 'bf-LEEUW-1'), true);
-    assert.equal(state.players[0].hand.length, 8);
+    assert.equal(state.players[0].hand.some((card) => card.id === 'bf-LEEUW-1'), false);
+    assert.equal(state.players[0].hand.length, 7);
     const view = BigFive.viewFor(state, 1, 1000);
     assert.equal(view.areas[2].top.label, 'Leeuw');
     assert.equal(view.areas[2].row, null);
     assert.equal(view.areas[2].limit, 5);
     assert.equal(JSON.stringify(view).includes('bf-LEEUW-1'), false);
+    bramYellow(state);
+    assert.equal(state.currentPlayer, 0);
+    assert.equal(state.phase, 'refill');
+    assert.equal(state.players[0].hand.length, 7);
+    const drawn = BigFive.applyAction(state, 0, { type: 'draw' }, 5000);
+    assert.equal(drawn.ok, true);
+    assert.equal(drawn.events.some((event) => event.type === 'draw' && event.cardId === 'bf-LEEUW-1'), true);
+    assert.equal(state.phase, 'play');
+    assert.equal(state.players[0].hand.length, 8);
+    assert.equal(JSON.stringify(BigFive.viewFor(state, 1, 5000)).includes('bf-LEEUW-1'), false);
 });
 
 test('een combinatiekaart is geel en telt als twee dieren', () => {
@@ -318,13 +359,13 @@ test('de giraffe bekijkt de rij pas bij 7 kaarten en een tweede giraffe verlengt
         } else {
             bramYellow(state);
         }
-        assert.equal(state.phase, 'play');
+        assert.notEqual(state.phase, 'scoring');
     });
     assert.equal(state.areas[0].row.length, 4);
 
     assert.equal(play(state, 'sp-GIRAFFE-0', 0).ok, true);
     assert.equal(play(state, 'bf-BUFFEL-1', 0).ok, true);
-    assert.equal(state.phase, 'play');
+    assert.equal(state.scoring, null);
     assert.equal(state.areas[0].row.length, 5);
     assert.equal(BigFive.rowLimit(state.areas[0]), 7);
     assert.equal(state.players[0].score, 0);
@@ -492,14 +533,19 @@ test('de ijsbeer legt open af en trekt evenveel kaarten', () => {
         draw: ['bf-OLIFANT-0', 'bf-OLIFANT-1']
     });
     play(again, 'sp-IJSBEER-0', 2);
-    assert.equal(act(again, { type: 'ijsbeer-discard', cardIds: ['bf-BUFFEL-0', 'bf-BUFFEL-1'] }).ok, true);
-    assert.equal(again.phase, 'play');
-    assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'));
-    assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-1'));
+    const dumped = act(again, { type: 'ijsbeer-discard', cardIds: ['bf-BUFFEL-0', 'bf-BUFFEL-1'] });
+    assert.equal(dumped.ok, true);
+    assert.equal(again.phase, 'ijsbeer-draw');
+    assert.equal(dumped.events.some((event) => event.type === 'polar-discard'), true);
+    assert.equal(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'), false);
     assert.equal(again.players[0].hand.some((card) => card.id === 'bf-BUFFEL-0'), false);
     const opponent = BigFive.viewFor(again, 1, 1000);
     assert.ok(opponent.discard.some((card) => card.id === 'bf-BUFFEL-0'));
     assert.ok(opponent.discard.some((card) => card.id === 'bf-BUFFEL-1'));
+    assert.equal(act(again, { type: 'draw-all' }).ok, true);
+    assert.equal(again.phase, 'play');
+    assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-0'));
+    assert.ok(again.players[0].hand.some((card) => card.id === 'bf-OLIFANT-1'));
     assert.equal(play(again, 'bf-LEEUW-0', 2).ok, true);
 });
 
@@ -510,15 +556,19 @@ test('acht blauwe kaarten worden getoond, afgelegd en vervangen', () => {
         p1: series('NEUSHOORN', 7, 0).concat(['combo-0']),
         draw: series('LEEUW', 7, 0).concat(['bf-OLIFANT-0'])
     });
-    assert.equal(state.players[0].hand.length, 8);
+    assert.equal(state.phase, 'refill');
+    assert.equal(state.players[0].hand.length, 0);
     blues.forEach((id) => {
         assert.equal(state.players[0].hand.some((card) => card.id === id), false);
         assert.ok(state.discard.some((card) => card.id === id));
     });
-    assert.ok(state.players[0].hand.every((card) => card.color === 'yellow'));
     assert.match(state.log[0], /8 blauwe/);
     const opponent = BigFive.viewFor(state, 1, 1000);
     assert.ok(opponent.discard.some((card) => card.id === 'sp-KAMELEON-0'));
+    assert.equal(act(state, { type: 'draw-all' }).ok, true);
+    assert.equal(state.phase, 'play');
+    assert.equal(state.players[0].hand.length, 8);
+    assert.ok(state.players[0].hand.every((card) => card.color === 'yellow'));
 });
 
 test('een lege trekstapel wordt de geschudde aflegstapel', () => {
@@ -528,11 +578,19 @@ test('een lege trekstapel wordt de geschudde aflegstapel', () => {
         discard: ['bf-BUFFEL-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2'],
         onlyListed: true
     });
+    assert.equal(state.phase, 'refill');
+    assert.equal(state.players[0].hand.length, 7);
+    assert.equal(state.drawPile.length, 0);
+    const drawn = act(state, { type: 'draw' });
+    assert.equal(drawn.ok, true);
+    assert.equal(drawn.events.some((event) => event.type === 'shuffle'), true);
+    assert.equal(drawn.events.some((event) => event.type === 'draw'), true);
     assert.equal(state.players[0].hand.length, 8);
     assert.equal(state.discard.length, 0);
     assert.equal(state.drawPile.length, 2);
-    const drawn = state.players[0].hand.map((card) => card.id);
-    assert.equal(drawn.filter((id) => id.startsWith('bf-BUFFEL')).length, 1);
+    assert.equal(state.phase, 'play');
+    const ids = state.players[0].hand.map((card) => card.id);
+    assert.equal(ids.filter((id) => id.startsWith('bf-BUFFEL')).length, 1);
 });
 
 test('op een speelvlak blijven maximaal twee speciale kaarten liggen', () => {
@@ -552,4 +610,76 @@ test('op een speelvlak blijven maximaal twee speciale kaarten liggen', () => {
     assert.equal(blocked.ok, false);
     assert.match(blocked.error, /2 speciale/);
     assert.equal(play(state, 'bf-LUIPAARD-0', 0).ok, true);
+});
+
+test('een blauwe kaart beëindigt de beurt niet en aanvullen start niet midden in de beurt', () => {
+    const state = gameFrom({
+        p0: ['sp-KAMELEON-0', 'bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2'],
+        p1: series('OLIFANT', 6, 1).concat(['bf-LUIPAARD-1', 'bf-LUIPAARD-2'])
+    });
+    assert.equal(play(state, 'sp-KAMELEON-0', 0).ok, true);
+    assert.equal(state.phase, 'play');
+    assert.equal(state.currentPlayer, 0);
+    assert.equal(state.players[0].hand.length, 7);
+    assert.equal(act(state, { type: 'draw' }).ok, false);
+    assert.equal(play(state, 'bf-LEEUW-0', 0).ok, true);
+});
+
+test('krokodil, spotter, telling, aasgier en winst sturen events', () => {
+    const croc = gameFrom({
+        p0: ['sp-KROKODIL-0', 'bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2'],
+        p1: series('OLIFANT', 6, 1).concat(['bf-LUIPAARD-1', 'bf-LUIPAARD-2'])
+    });
+    const blue = play(croc, 'sp-KROKODIL-0', 0);
+    assert.equal(blue.events.some((event) => event.type === 'play-blue' && event.special === 'KROKODIL'), true);
+    const covered = play(croc, 'bf-LEEUW-0', 0);
+    assert.equal(covered.events.some((event) => event.type === 'play-yellow' && event.faceDown), true);
+    assert.equal(covered.events.some((event) => event.type === 'flip-croc' && event.cardId === 'bf-LEEUW-0'), true);
+    const owner = BigFive.viewFor(croc, 0, 5000);
+    const stranger = BigFive.viewFor(croc, 1, 5000);
+    assert.equal(owner.areas[0].pile[0].showBack, true);
+    assert.equal(owner.areas[0].pile[0].animal, 'LEEUW');
+    assert.equal(stranger.areas[0].pile[0].hidden, true);
+    assert.equal(JSON.stringify(stranger.events).includes('bf-LEEUW-0'), false);
+    assert.equal(JSON.stringify(stranger.events).includes('Leeuw'), false);
+
+    const spot = gameFrom({
+        p0: ['sp-BIG_FIVE_SPOTTER-0', 'bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2'],
+        p1: series('NEUSHOORN', 6, 1).concat(['combo-1', 'bf-LUIPAARD-1'])
+    });
+    const peek = play(spot, 'sp-BIG_FIVE_SPOTTER-0', 1, 0);
+    assert.equal(peek.events.some((event) => event.type === 'spotter-peek' && event.areaId === 1), true);
+
+    const row = gameFrom({
+        p0: ['bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0', 'bf-NEUSHOORN-0', 'bf-BUFFEL-1', 'bf-BUFFEL-2', 'bf-BUFFEL-3'],
+        p1: series('OLIFANT', 6, 1).concat(['bf-LUIPAARD-1', 'bf-LUIPAARD-2'])
+    });
+    annaCards(row, ['bf-LEEUW-0', 'bf-OLIFANT-0', 'bf-LUIPAARD-0', 'bf-BUFFEL-0']);
+    bramYellow(row);
+    row.players[0].score = 8;
+    const scored = play(row, 'bf-NEUSHOORN-0', 0, 2000);
+    assert.equal(row.phase, 'scoring');
+    assert.equal(scored.events.some((event) => event.type === 'score-row' && event.success && event.points === 3), true);
+    assert.equal(scored.events.some((event) => event.type === 'win' && event.playerId === 0), true);
+    const shown = BigFive.viewFor(row, 1, 2000);
+    assert.equal(shown.areas[0].pile.length, 5);
+    assert.equal(shown.areas[0].pile.every((card) => card.showBack === false), true);
+    assert.equal(shown.scoring.secondsLeft > 0, true);
+    assert.equal(BigFive.tick(row, 2000 + BigFive.SCORING_MS - 1), false);
+    assert.equal(BigFive.tick(row, 2000 + BigFive.SCORING_MS), true);
+    assert.equal(row.phase, 'gameover');
+    assert.equal(row.areas[0].row.length, 0);
+    assert.equal(row.lastActionEvents.some((event) => event.type === 'discard-row'), true);
+
+    const thief = gameFrom({
+        p0: ['sp-AASGIER-0', 'bf-LEEUW-0', 'bf-BUFFEL-0', 'bf-BUFFEL-1', 'bf-OLIFANT-2', 'bf-OLIFANT-3', 'bf-LUIPAARD-0', 'bf-NEUSHOORN-0'],
+        p1: ['bf-OLIFANT-0', 'bf-OLIFANT-1'].concat(series('NEUSHOORN', 6, 1))
+    });
+    play(thief, 'sp-AASGIER-0', 0);
+    assert.match(BigFive.viewFor(thief, 1, 1000).status, /kiest 2 kaarten/);
+    const stole = act(thief, { type: 'aasgier-steal', indices: [0, 1] });
+    assert.equal(stole.events.some((event) => event.type === 'vulture-swap' && event.stage === 'steal'), true);
+    const victim = BigFive.viewFor(thief, 1, 1000);
+    assert.equal(JSON.stringify(victim.events).includes('bf-OLIFANT-0'), false);
+    assert.match(victim.status, /geeft kaarten terug/);
 });
