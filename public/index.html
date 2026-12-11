@@ -4,33 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Big Five — RamonsRaadsels</title>
+    <link rel="icon" href="data:,">
     <script src="engine.js"></script>
     <style>
         :root {
-            --ink: #3d2914;
-            --sand: #f6e7c1;
+            --ink: #24180d;
             --paper: #fffaf0;
-            --green: #1f7a3a;
-            --green-dark: #145628;
             --gold: #e0b44c;
-            --sky: #8ec6ea;
-            --blue: #1d6f93;
-            --danger: #a32030;
         }
         * { box-sizing: border-box; }
+        html, body { margin: 0; }
         body {
-            margin: 0;
             min-height: 100vh;
             color: var(--ink);
-            font-family: Georgia, "Iowan Old Style", Palatino, serif;
+            font-family: Calibri, "Segoe UI", Candara, sans-serif;
             background:
-                radial-gradient(circle at top, rgba(255,255,255,.35), transparent 40%),
-                linear-gradient(180deg, var(--sky) 0%, #f0d48a 42%, #c4a15a 100%);
+                linear-gradient(#79c7ec 0%, #d5ec9a 28%, #e4c56a 62%, #c49a4e 100%);
         }
         button, input { font-family: inherit; }
         button { cursor: pointer; }
+        img { max-width: none; }
         .hidden { display: none !important; }
-        #lobby, #waiting, #gate {
+        #lobby, #waiting {
             width: min(640px, calc(100% - 32px));
             margin: 40px auto;
             background: var(--paper);
@@ -50,98 +45,547 @@
             background: #fff;
             font-size: 1.05rem;
         }
-        .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-        .row button, .actions button, .modal button {
+        .lobby-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+        .lobby-row button, .modal button, .privacy button, .bar button, .banner button {
             border: 0;
             border-radius: 12px;
-            padding: 12px 16px;
-            background: linear-gradient(180deg, #2e9a4a, var(--green-dark));
+            padding: 10px 14px;
+            background: linear-gradient(180deg, #2e9a4a, #145628);
             color: white;
             font-weight: bold;
             font-size: 1rem;
         }
-        .row button.secondary, .actions button.secondary {
-            background: linear-gradient(180deg, #3d8eb8, var(--blue));
+        .lobby-row button.secondary, .bar button.secondary, .modal button.secondary {
+            background: linear-gradient(180deg, #3d8eb8, #1d6f93);
         }
         .split { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin: 18px 0; }
         .split span { text-align: center; color: #8a6a45; font-weight: bold; }
         details { margin-top: 8px; }
         details ul { margin: 8px 0 0; padding-left: 18px; }
-        #game { width: min(1180px, calc(100% - 20px)); margin: 12px auto 28px; }
-        .topbar, .status, .board, .hand-wrap, .route, .log, .actions {
-            background: rgba(255, 250, 240, .92);
-            border: 3px solid #6b3e1e;
-            border-radius: 16px;
-            margin-bottom: 12px;
-        }
-        .topbar { display: flex; justify-content: space-between; gap: 10px; padding: 12px; flex-wrap: wrap; }
-        .who { min-width: 180px; padding: 8px 12px; border-radius: 12px; background: #fff; border: 2px solid #c8ab7a; }
-        .who.active { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(224, 180, 76, .45); }
-        .who strong { display: block; }
-        .piles { display: flex; gap: 8px; align-items: center; }
-        .pile, button.pile {
-            width: 72px; text-align: center; background: #fff; border-radius: 10px; padding: 6px; border: 2px solid #6b3e1e;
-            color: inherit; font: inherit;
-        }
-        .pile b { display: block; font-size: 1.3rem; }
-        .status { padding: 12px 16px; font-size: 1.15rem; font-weight: bold; background: #e7f6ea; }
-        .status.wait { background: #fde8ea; }
-        .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; background: rgba(255,250,240,.75); }
-        .area { background: #fffdf8; border: 3px dashed #8a5a32; border-radius: 14px; padding: 10px; min-height: 250px; }
-        .area.mine { border-style: solid; border-color: var(--gold); background: #fff7df; }
-        .area.dim { opacity: .45; }
-        .area h3 { margin: 0 0 8px; text-align: center; font-size: 1rem; }
-        .slots { display: flex; gap: 8px; justify-content: center; min-height: 92px; }
-        .slot, .empty-stack {
-            width: 64px; height: 90px; border: 2px dashed #7aa7c4; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center; color: #6d88a0; text-align: center; font-size: .75rem; background: #e7f4fb;
-        }
-        .empty-stack { width: 96px; height: 136px; margin: 8px auto; border-color: #d4a017; background: #fff8e4; color: #8a6a32; }
-        .stack { text-align: center; }
-        .stack p { margin: 4px 0 0; font-size: .85rem; }
-        .card {
-            position: relative; width: 112px; height: 158px; padding: 0; border: 3px solid #333; border-radius: 10px;
-            overflow: hidden; background: white; box-shadow: 0 4px 10px rgba(0,0,0,.18);
-        }
-        .card.mini { width: 96px; height: 136px; }
-        .card.tiny { width: 64px; height: 90px; }
-        .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .card.yellow { border-color: #c89612; }
-        .card.blue { border-color: var(--blue); }
-        .card.selected { transform: translateY(-10px); border-color: var(--gold); box-shadow: 0 12px 24px rgba(224,180,76,.55); }
-        .badge {
-            position: absolute; left: 4px; right: 4px; bottom: 4px; background: rgba(29, 29, 29, .82);
-            color: white; font-size: .72rem; border-radius: 6px; padding: 2px 4px;
-        }
-        .hand-wrap { padding: 12px; }
-        .hand-wrap h2, .route h2, .log h2 { margin: 0 0 8px; font-size: 1.15rem; text-align: center; }
-        .hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-        .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; align-items: center; justify-content: center; }
-        .route { padding: 12px; }
-        .lanes { display: flex; flex-direction: column; gap: 8px; }
-        .lane { display: flex; align-items: center; gap: 8px; }
-        .lane span { width: 110px; font-weight: bold; }
-        .steps { display: flex; flex-wrap: wrap; gap: 6px; }
-        .step {
-            width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-            background: #ddd; border: 2px solid #999; font-weight: bold;
-        }
-        .step.done { background: #2e9a4a; color: white; border-color: #145628; }
-        .step.current { background: var(--gold); border-color: #8a5a12; }
-        .log { padding: 12px 16px; }
-        .log ol { margin: 0; padding-left: 18px; }
-        #modal, #toastWrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 12, 6, .62); z-index: 20; padding: 16px; }
-        #toastWrap { background: transparent; align-items: flex-end; pointer-events: none; z-index: 30; }
-        .modal, .toast {
-            width: min(860px, 100%); background: var(--paper); border: 4px solid #6b3e1e; border-radius: 18px; padding: 18px;
-            max-height: min(88vh, 820px); overflow: auto;
-        }
-        .toast { width: min(480px, 100%); background: #3d2914; color: white; border: 0; pointer-events: none; }
-        .fan { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
         .code { font-size: 2rem; letter-spacing: .2em; text-align: center; margin: 8px 0; }
-        @media (max-width: 860px) {
-            .board { grid-template-columns: 1fr; }
-            .split { grid-template-columns: 1fr; }
+
+        #game { width: min(94vw, 1200px); margin: 8px auto 28px; }
+        .table {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2000 / 1429;
+            background: url("assets/board/table.png") center / 100% 100% no-repeat;
+            border-radius: 10px;
+            box-shadow: 0 14px 36px rgba(40, 28, 8, .28);
+        }
+        .route {
+            position: absolute;
+            left: 4.58%;
+            top: 1.67%;
+            width: 34%;
+            height: 28.5%;
+            z-index: 3;
+        }
+        .route img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            border: 1px solid rgba(0, 0, 0, .45);
+        }
+        .route .layer-p2 { z-index: 2; }
+        .route .layer-p1 { z-index: 3; }
+        .pile {
+            position: absolute;
+            width: 20.25%;
+            aspect-ratio: 1.49 / 1;
+            z-index: 4;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 100% 100%;
+            display: grid;
+            place-items: center;
+            border: 0;
+            padding: 0;
+            color: inherit;
+        }
+        #discardPile { left: 45.8%; top: 15.4%; width: 16.2%; background-image: url("assets/board/discard-frame.png"); }
+        #drawPile { left: 63.4%; top: 15.4%; width: 16.2%; background-image: url("assets/board/deck-frame.png"); }
+        .pile-card {
+            width: 54%;
+            aspect-ratio: 614 / 915;
+            transform: rotate(-90deg);
+            border-radius: 8px;
+            border: 2px solid #111;
+            object-fit: fill;
+            background: white;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, .28);
+        }
+        .count-badge {
+            position: absolute;
+            left: 50%;
+            top: -6px;
+            transform: translateX(-50%);
+            min-width: 34px;
+            height: 34px;
+            padding: 0 6px;
+            border-radius: 17px;
+            background: #1b1b1b;
+            color: white;
+            font-weight: 800;
+            display: grid;
+            place-items: center;
+            z-index: 8;
+            border: 2px solid #fff;
+        }
+        .pile.need { animation: pilePulse 1s ease-in-out infinite; }
+        @keyframes pilePulse {
+            0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+            50% { filter: drop-shadow(0 0 14px #ffe07a) drop-shadow(0 0 4px #fff6cc); }
+        }
+        .slot {
+            position: absolute;
+            width: 13.589%;
+            aspect-ratio: 614 / 915;
+            border: 2px solid #111;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #ffffcc;
+        }
+        .slot.blue { background: #bfe7f8; }
+        .slot .mark {
+            position: absolute;
+            top: 2px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-weight: 800;
+            font-size: clamp(16px, 1.5vw, 28px);
+            line-height: 1.1;
+            z-index: 1;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, .7);
+        }
+        .slot .caption {
+            position: absolute;
+            left: 6px;
+            right: 6px;
+            top: 42%;
+            text-align: center;
+            font-weight: 800;
+            font-size: clamp(13px, 1.15vw, 20px);
+        }
+        .slot .giraffe {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            width: 100%;
+            height: 32%;
+            object-fit: cover;
+            object-position: center top;
+        }
+        .slot img.face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            z-index: 2;
+        }
+        .slot.legal-area {
+            box-shadow: 0 0 0 4px #ffe27a, 0 0 22px 6px rgba(255, 176, 20, .9);
+        }
+        .slot.legal { animation: legalPulse .9s ease-in-out infinite; }
+        @keyframes legalPulse {
+            0%, 100% { box-shadow: 0 0 0 4px #ffe27a, 0 0 16px 4px rgba(255, 180, 20, .85); }
+            50% { box-shadow: 0 0 0 8px #fff4c2, 0 0 32px 12px rgba(255, 150, 0, .98); }
+        }
+        .slot .gedekt {
+            position: absolute;
+            left: 6px;
+            right: 6px;
+            bottom: 6px;
+            z-index: 3;
+            background: rgba(20, 20, 20, .82);
+            color: white;
+            text-align: center;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 2px 4px;
+        }
+        .bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 8px 0 0;
+            padding: 8px 10px;
+            background: rgba(255, 250, 240, .94);
+            border: 2px solid #3d2914;
+            border-radius: 14px;
+            position: relative;
+            z-index: 6;
+        }
+        .bar .status-line { flex: 1; font-weight: 800; font-size: 1.02rem; line-height: 1.25; }
+        .bar .sub { display: block; font-weight: 600; font-size: .86rem; color: #5c4630; }
+        .away {
+            background: #6b3e1e;
+            color: white;
+            border-radius: 10px;
+            padding: 6px 8px;
+            font-size: .85rem;
+        }
+        .opp { display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .opp b { font-size: .82rem; white-space: nowrap; }
+        .opp-backs { display: flex; align-items: center; }
+        .opp-backs img {
+            width: 28px;
+            height: 40px;
+            margin-left: -16px;
+            border-radius: 4px;
+            border: 1px solid #222;
+            object-fit: fill;
+            background: #143;
+        }
+        .opp-backs img:first-child { margin-left: 0; }
+        .hand-zone { position: relative; min-height: 400px; margin-top: 4px; }
+        .fan {
+            position: relative;
+            width: 100%;
+            height: 390px;
+        }
+        .fan-card, .pile {
+            appearance: none;
+            -webkit-appearance: none;
+        }
+        .fan-card {
+            position: absolute;
+            left: 50%;
+            bottom: 8px;
+            width: 13.589%;
+            aspect-ratio: 614 / 915;
+            border: 3px solid #161616;
+            border-radius: 10px;
+            overflow: hidden;
+            background: white;
+            padding: 0;
+            transform-origin: 50% 100%;
+            transform: translateX(calc(-50% + var(--dx))) translateY(var(--dy)) rotate(var(--rot));
+            transition: transform .22s ease, box-shadow .22s ease;
+            box-shadow: 0 10px 18px rgba(0, 0, 0, .28);
+            z-index: var(--z, 1);
+        }
+        .fan-card img { width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; }
+        .fan-card:hover, .fan-card.selected {
+            transform: translateX(calc(-50% + var(--dx))) translateY(calc(var(--dy) - 78px)) rotate(0deg) scale(1.16);
+            z-index: 35;
+        }
+        .fan-card.selected {
+            box-shadow: 0 16px 30px rgba(0, 0, 0, .35), 0 0 0 4px #ffe27a, 0 0 24px 6px rgba(255, 186, 40, .85);
+        }
+        .fan-card.incoming { visibility: hidden; }
+        .privacy {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            background: rgba(16, 22, 18, .94);
+            color: white;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 18px;
+            gap: 8px;
+        }
+        .privacy h2 { margin: 0; font-size: 1.6rem; }
+        .privacy p { margin: 0 0 8px; max-width: 460px; }
+        .exhibit {
+            position: absolute;
+            left: 2%;
+            right: 2%;
+            top: 34%;
+            z-index: 16;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 1.2%;
+            pointer-events: none;
+        }
+        .show-wrap { width: var(--w); transform: rotate(var(--tilt)); }
+        .showcard {
+            width: 100%;
+            aspect-ratio: 614 / 915;
+            border-radius: 10px;
+            overflow: hidden;
+            background: white;
+            animation: spread .7s cubic-bezier(.2, .8, .2, 1);
+        }
+        .showcard img { width: 100%; height: 100%; object-fit: fill; display: block; }
+        .exhibit.win .showcard { border: 8px solid #168a32; box-shadow: 0 0 0 4px #b6f0c4, 0 12px 24px rgba(0, 0, 0, .35); }
+        .exhibit.miss .showcard { border: 8px solid #e06a12; box-shadow: 0 0 0 4px #ffd0a6, 0 12px 24px rgba(0, 0, 0, .35); }
+        @keyframes spread {
+            from { transform: translateY(40px) scale(.55); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .score-banner {
+            position: absolute;
+            left: 50%;
+            top: 78%;
+            transform: translateX(-50%);
+            z-index: 17;
+            background: rgba(255, 250, 240, .96);
+            border: 3px solid #3d2914;
+            border-radius: 16px;
+            padding: 10px 14px;
+            text-align: center;
+            width: min(560px, 86%);
+            pointer-events: auto;
+        }
+        .score-banner strong { font-size: 1.35rem; }
+        .points-plus {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            border-radius: 8px;
+            color: white;
+            font-weight: 800;
+        }
+        .points-plus.win { background: #168a32; }
+        .points-plus.miss { background: #e06a12; }
+        #modal, #toastWrap {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(20, 12, 6, .62);
+            z-index: 80;
+            padding: 16px;
+        }
+        #toastWrap { background: transparent; align-items: flex-end; pointer-events: none; z-index: 90; }
+        .modal, .toast {
+            width: min(920px, 100%);
+            background: var(--paper);
+            border: 4px solid #6b3e1e;
+            border-radius: 18px;
+            padding: 18px;
+            max-height: min(88vh, 860px);
+            overflow: auto;
+        }
+        .toast { width: min(480px, 100%); background: #3d2914; color: white; border: 0; }
+        .modal-fan { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+        .modal-fan .mini {
+            width: 140px;
+            aspect-ratio: 614 / 915;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 3px solid #222;
+            background: white;
+            padding: 0;
+        }
+        .modal-fan .mini img { width: 100%; height: 100%; object-fit: fill; display: block; }
+        .modal-fan .mini.fx-spotter { animation: extend .8s ease; }
+        @keyframes extend {
+            0% { transform: translateY(0) scale(1); }
+            40% { transform: translateY(-18px) scale(1.06); }
+            100% { transform: translateY(0) scale(1); }
+        }
+        .flyer {
+            position: fixed;
+            z-index: 75;
+            pointer-events: none;
+            perspective: 1000px;
+        }
+        .flyer-inner { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; }
+        .flyer .face {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            border-radius: 10px;
+            border: 3px solid #111;
+            backface-visibility: hidden;
+            box-sizing: border-box;
+            background: white;
+        }
+        .flyer .face.front { transform: rotateY(180deg); }
+        .flyer.show-front .flyer-inner { transform: rotateY(180deg); }
+
+        .fx-leeuw { animation: roar .82s ease; }
+        .fx-leeuw::before, .fx-leeuw::after {
+            content: "";
+            position: absolute;
+            inset: -6px;
+            border: 6px solid rgba(240, 176, 32, .9);
+            border-radius: 14px;
+            animation: ring .82s ease-out forwards;
+            pointer-events: none;
+            z-index: 4;
+        }
+        .fx-leeuw::after { animation-delay: .16s; }
+        @keyframes roar {
+            0% { transform: rotate(0) scale(1); }
+            20% { transform: rotate(-7deg) scale(1.05); }
+            40% { transform: rotate(7deg) scale(1.1); }
+            62% { transform: rotate(-4deg) scale(1.04); }
+            100% { transform: rotate(0) scale(1); }
+        }
+        @keyframes ring {
+            from { transform: scale(.86); opacity: 1; }
+            to { transform: scale(1.55); opacity: 0; }
+        }
+        .fx-olifant { animation: stamp .8s ease; }
+        @keyframes stamp {
+            0%, 100% { transform: translateY(0) scale(1); }
+            28% { transform: translateY(20px) scale(1.05, .9); }
+            48% { transform: translateY(-12px) scale(.98, 1.08); }
+            68% { transform: translateY(7px) scale(1.03, .96); }
+        }
+        .table.shake { animation: rumble .42s linear; }
+        @keyframes rumble {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-3px, 1px); }
+            40% { transform: translate(3px, -1px); }
+            60% { transform: translate(-2px, 2px); }
+            80% { transform: translate(2px, 0); }
+        }
+        .dust {
+            position: absolute;
+            bottom: 8px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(186, 148, 78, .75);
+            z-index: 5;
+            pointer-events: none;
+            animation: puff .75s ease-out forwards;
+        }
+        @keyframes puff {
+            from { transform: translate(0, 0) scale(.4); opacity: .9; }
+            to { transform: translate(var(--puff, 20px), -28px) scale(1.5); opacity: 0; }
+        }
+        .fx-neushoorn { animation: charge .72s ease; }
+        @keyframes charge {
+            0% { transform: translateX(0); }
+            35% { transform: translateX(42px) rotate(2deg); }
+            58% { transform: translateX(-8px); }
+            100% { transform: translateX(0); }
+        }
+        .speed {
+            position: absolute;
+            left: -36px;
+            height: 5px;
+            width: 46px;
+            background: linear-gradient(90deg, transparent, #222);
+            z-index: 5;
+            pointer-events: none;
+            animation: streak .45s linear;
+        }
+        @keyframes streak { from { opacity: 0; transform: translateX(10px); } 30% { opacity: 1; } to { opacity: 0; transform: translateX(-24px); } }
+        .fx-luipaard { animation: leap .78s ease; }
+        @keyframes leap {
+            0% { transform: translate(0, 0) scale(1); }
+            42% { transform: translate(18px, -52px) scale(1.08) rotate(-7deg); }
+            100% { transform: translate(0, 0) scale(1) rotate(0); }
+        }
+        .fx-luipaard::after, .fx-combo::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle, rgba(255, 220, 90, .85), transparent 62%);
+            animation: flash .78s ease;
+            z-index: 4;
+            pointer-events: none;
+        }
+        @keyframes flash { 0%, 100% { opacity: 0; } 40% { opacity: 1; } }
+        .fx-buffel { animation: head .75s ease; }
+        @keyframes head {
+            0%, 100% { transform: rotate(0); }
+            25% { transform: rotate(-8deg); }
+            50% { transform: rotate(8deg); }
+            75% { transform: rotate(-4deg); }
+        }
+        .fx-kameleon { animation: chroma .85s linear; }
+        @keyframes chroma {
+            0% { filter: hue-rotate(0deg) saturate(1); }
+            35% { filter: hue-rotate(90deg) saturate(1.7); }
+            70% { filter: hue-rotate(210deg) saturate(1.5); }
+            100% { filter: hue-rotate(0deg) saturate(1); }
+        }
+        .fx-zebra::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .9) 50%, transparent 70%);
+            background-size: 45% 100%;
+            background-repeat: no-repeat;
+            animation: gleam .4s linear 2;
+            z-index: 4;
+            pointer-events: none;
+        }
+        @keyframes gleam { from { background-position: -40% 0; } to { background-position: 160% 0; } }
+        .fx-ijsbeer::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(115deg, transparent 15%, rgba(210, 242, 255, .82) 48%, transparent 75%);
+            animation: ice .85s ease-out;
+            z-index: 4;
+            pointer-events: none;
+        }
+        @keyframes ice { from { transform: translateX(-30%); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(30%); opacity: 0; } }
+        .fx-aasgier { animation: dive .8s ease; }
+        @keyframes dive {
+            0% { transform: translateY(-64px) scale(1.12) rotate(-8deg); }
+            70% { transform: translateY(8px) scale(1) rotate(2deg); }
+            100% { transform: translateY(0); }
+        }
+        .fx-giraffe { animation: neck .82s ease; transform-origin: 50% 100%; }
+        @keyframes neck {
+            0% { transform: scaleY(1); }
+            45% { transform: scaleY(1.16); }
+            100% { transform: scaleY(1); }
+        }
+        .slot.giraffe-glow { box-shadow: 0 0 0 5px #f2c14e, 0 0 26px 8px rgba(255, 190, 40, .95); }
+        .fx-krokodil::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(#145c32, transparent 42%, transparent 58%, #145c32);
+            animation: jaw .75s ease;
+            z-index: 4;
+            pointer-events: none;
+        }
+        @keyframes jaw {
+            0% { transform: scaleY(.15); opacity: 0; }
+            35% { transform: scaleY(1); opacity: .9; }
+            100% { opacity: 0; }
+        }
+        .fx-spotter { animation: extend .8s ease; }
+        .backflash {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill;
+            z-index: 3;
+            animation: backflash .8s ease forwards;
+            pointer-events: none;
+        }
+        @keyframes backflash {
+            0% { transform: rotateY(0deg); opacity: 0; }
+            35% { transform: rotateY(180deg); opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+        @media (max-width: 720px) {
+            .bar { flex-wrap: wrap; }
+            .opp b { display: none; }
         }
     </style>
 </head>
@@ -153,23 +597,23 @@
         <input id="localA" maxlength="24" placeholder="Naam van speler 1" value="Speler 1">
         <label for="localB">Speler 2</label>
         <input id="localB" maxlength="24" placeholder="Naam van speler 2" value="Speler 2">
-        <div class="row">
+        <div class="lobby-row">
             <button id="localBtn" type="button">Speel op dit scherm</button>
         </div>
         <div class="split"><span>of online, twee apparaten</span></div>
         <label for="onlineName">Jouw naam</label>
         <input id="onlineName" maxlength="24" placeholder="Jouw naam">
-        <div class="row">
+        <div class="lobby-row">
             <button id="createBtn" type="button">Nieuw online spel</button>
         </div>
         <label for="roomInput">Roomcode</label>
         <input id="roomInput" maxlength="6" placeholder="Bijv. AB12CD" autocapitalize="characters">
-        <div class="row">
+        <div class="lobby-row">
             <button id="joinBtn" class="secondary" type="button">Deelnemen</button>
         </div>
         <details open>
             <summary>Spelregels van RamonsRaadsels</summary>
-            <ul>
+            <ul id="rulesList">
                 <li>54 kaarten: 35 gele dieren (7× Buffel, Olifant, Luipaard, Leeuw, Neushoorn), 5 gele combinatiekaarten en 14 blauwe kaarten (7 soorten × 2).</li>
                 <li>Iedereen begint met 8 kaarten. Wie schudt, begint. Na je beurt vul je weer aan tot 8. Is de trekstapel leeg, dan wordt de aflegstapel geschud.</li>
                 <li>Per beurt kies je één speelvlak. Je mag eerst 0, 1 of 2 blauwe kaarten op de vrije speciale plekken leggen (maximaal 2 per vlak, niet terugnemen) en daarna minstens één gele kaart. Elke nieuwe gele kaart dekt de vorige.</li>
@@ -186,16 +630,8 @@
         <h1>Wachten</h1>
         <p class="lede">De andere speler opent hetzelfde adres en voert deze code in.</p>
         <p class="code" id="roomCode"></p>
-        <div class="row" style="justify-content:center;">
+        <div class="lobby-row" style="justify-content:center;">
             <button id="copyBtn" type="button">Kopieer code</button>
-        </div>
-    </div>
-
-    <div id="gate" class="hidden">
-        <h1 id="gateTitle">Beurtwissel</h1>
-        <p class="lede" id="gateText"></p>
-        <div class="row" style="justify-content:center;">
-            <button id="gateBtn" type="button">Toon mijn kaarten</button>
         </div>
     </div>
 
@@ -204,6 +640,7 @@
     <div id="toastWrap" class="hidden"><div class="toast" id="toast"></div></div>
 
     <script>
+        const BOARD = 'assets/board/';
         const imageMap = {
             LEEUW: [1, 2, 3, 4, 5, 6, 7],
             OLIFANT: [8, 9, 10, 11, 12, 13, 14],
@@ -224,23 +661,46 @@
             COMBO_NEUSHOORN_OLIFANT: 40,
             COMBO_OLIFANT_NEUSHOORN: 40
         };
+        const COLS = [
+            { blue: 2.69, yellow: 17.03 },
+            { blue: 36.06, yellow: 50.4 },
+            { blue: 69.41, yellow: 83.75 }
+        ];
+        const YELLOW_TOPS = [38.2, 43.3, 48.4, 53.5, 58.6, 63.7, 68.8];
+        const BLUE_TOPS = { 2: 40.45, 1: 68.79 };
 
         const $ = (id) => document.getElementById(id);
         let mode = null;
         let localState = null;
         let unlockedPlayer = null;
+        let handCovered = false;
         let view = null;
+        let prevView = null;
         let selectedId = null;
         let picked = new Set();
-        let discardOpen = false;
+        let revealed = new Set();
+        let incoming = new Set();
         let socket = null;
         let roomId = null;
+        let seat = null;
         let toastTimer = null;
         let clock = null;
         let spotterSent = false;
+        let panel = null;
+        let awayText = '';
+        let animLock = false;
+        let discardOpen = false;
+        let suspendRejoin = false;
+
+        try { seat = JSON.parse(sessionStorage.getItem('bigfive-seat') || 'null'); } catch (error) { seat = null; }
+
+        function reduceMotion() {
+            return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
 
         function cardSrc(card) {
-            if (!card || card.hidden || card.type === 'back') return 'big%20five/55.png';
+            if (!card || card.hidden || card.type === 'back') return 'cards/55.png';
+            if (handCovered && card.faceDown) return 'cards/55.png';
             let number = 55;
             const index = parseInt(String(card.id).split('-').pop(), 10) || 0;
             if (card.type === 'bigfive' && imageMap[card.animal]) {
@@ -254,6 +714,18 @@
                 number = imageMap['COMBO_' + names[0] + '_' + names[1]] || 36;
             }
             return 'cards/' + number + '.png';
+        }
+
+        function fxName(card) {
+            if (!card) return null;
+            if (card.hidden || card.type === 'back' || card.faceDown) return 'krokodil';
+            if (card.type === 'bigfive' && card.animal) return card.animal.toLowerCase();
+            if (card.type === 'special' && card.special) {
+                if (card.special === 'BIG_FIVE_SPOTTER') return 'spotter';
+                return card.special.toLowerCase();
+            }
+            if (card.type === 'combination') return 'combo';
+            return null;
         }
 
         function toast(message) {
@@ -273,18 +745,30 @@
             return node;
         }
 
-        function makeCard(card, className) {
-            const button = el('div', 'card ' + (card.color || '') + (card.faceDown ? ' facedown' : '') + (className ? ' ' + className : ''));
-            const img = document.createElement('img');
-            img.src = cardSrc(card);
-            img.alt = card.label || 'Kaart';
-            img.addEventListener('error', () => {
-                img.remove();
-                button.appendChild(el('span', 'badge', card.label || 'Kaart'));
-            });
-            button.appendChild(img);
-            if (card.faceDown && !card.hidden) button.appendChild(el('span', 'badge', 'Gedekt'));
-            return button;
+        function saveSeat(next) {
+            seat = next;
+            sessionStorage.setItem('bigfive-seat', JSON.stringify(next));
+        }
+
+        function clearSeat() {
+            seat = null;
+            sessionStorage.removeItem('bigfive-seat');
+        }
+
+        function freshMatch() {
+            revealed = new Set();
+            incoming = new Set();
+            prevView = null;
+            selectedId = null;
+            picked.clear();
+            panel = null;
+            discardOpen = false;
+            animLock = false;
+        }
+
+        function pendingCards() {
+            if (!view) return [];
+            return view.hand.filter((card) => !revealed.has(card.id));
         }
 
         function submit(action) {
@@ -307,43 +791,27 @@
             const a = $('localA').value.trim() || 'Speler 1';
             const b = $('localB').value.trim() || 'Speler 2';
             mode = 'local';
+            freshMatch();
             localState = BigFive.createGame({ names: [a, b] });
             unlockedPlayer = null;
-            selectedId = null;
-            picked.clear();
             hide('lobby');
-            hide('game');
-            hide('modal');
-            openGate();
+            hide('waiting');
+            refreshLocal();
         }
 
-        function openGate() {
-            const current = localState.players[localState.currentPlayer];
-            $('gateTitle').textContent = 'Beurt van ' + current.name;
-            $('gateText').textContent = 'Geef het scherm aan ' + current.name + '. De ander kijkt niet mee naar de hand.';
-            $('gateBtn').textContent = 'Ik ben ' + current.name;
-            show('gate');
-        }
-
-        function confirmGate() {
+        function uncover() {
+            if (!localState) return;
             unlockedPlayer = localState.currentPlayer;
-            hide('gate');
             refreshLocal();
         }
 
         function refreshLocal() {
             if (!localState) return;
             BigFive.tick(localState, Date.now());
-            if (localState.phase !== 'gameover' && localState.currentPlayer !== unlockedPlayer) {
-                hide('game');
-                hide('modal');
-                selectedId = null;
-                picked.clear();
-                openGate();
-                return;
-            }
-            view = BigFive.viewFor(localState, unlockedPlayer, Date.now());
-            hide('gate');
+            handCovered = localState.phase !== 'gameover' && localState.currentPlayer !== unlockedPlayer;
+            view = BigFive.viewFor(localState, localState.currentPlayer, Date.now());
+            hide('lobby');
+            hide('waiting');
             show('game');
             render();
             armClock();
@@ -358,34 +826,71 @@
             script.src = '/socket.io/socket.io.js';
             script.onload = () => {
                 socket = io();
+                socket.on('connect', () => {
+                    if (seat && !suspendRejoin) socket.emit('rejoin', seat);
+                });
                 socket.on('roomCreated', (data) => {
                     roomId = data.roomId;
                     mode = 'online';
+                    saveSeat({ roomId: data.roomId, playerId: data.playerId, token: data.token });
                     $('roomCode').textContent = data.roomId;
                     hide('lobby');
+                    hide('game');
                     show('waiting');
                 });
                 socket.on('roomJoined', (data) => {
                     roomId = data.roomId;
                     mode = 'online';
+                    freshMatch();
+                    saveSeat({ roomId: data.roomId, playerId: data.playerId, token: data.token });
                     hide('lobby');
+                    hide('waiting');
+                });
+                socket.on('rejoined', (data) => {
+                    roomId = data.roomId;
+                    mode = 'online';
+                    awayText = '';
+                    if (data.waiting) {
+                        $('roomCode').textContent = data.roomId;
+                        hide('lobby');
+                        hide('game');
+                        show('waiting');
+                    }
                 });
                 socket.on('state', (data) => {
                     roomId = data.roomId;
                     const nextPhase = data.view.phase;
                     if (!view || view.phase !== nextPhase) picked.clear();
                     view = data.view;
+                    handCovered = false;
                     if (selectedId && !view.hand.some((card) => card.id === selectedId)) selectedId = null;
                     hide('lobby');
                     hide('waiting');
-                    hide('gate');
                     show('game');
                     render();
                     armClock();
                 });
-                socket.on('error', (data) => toast(data.message || 'Dat kan niet'));
+                socket.on('error', (data) => {
+                    const message = data.message || 'Dat kan niet';
+                    toast(message);
+                    if (message.indexOf('niet meer') !== -1) {
+                        clearSeat();
+                        hide('waiting');
+                        hide('game');
+                        show('lobby');
+                    }
+                });
+                socket.on('opponentAway', (data) => {
+                    awayText = data.message || 'Tegenstander is even weg.';
+                    if (view) render();
+                });
+                socket.on('opponentBack', () => {
+                    awayText = '';
+                    if (view) render();
+                });
                 socket.on('playerDisconnected', (data) => {
-                    toast(data.message || 'Verbinding verbroken');
+                    clearSeat();
+                    toast(data.message || 'De tegenstander is niet teruggekomen');
                     setTimeout(() => location.reload(), 1800);
                 });
                 done();
@@ -399,14 +904,25 @@
         function createRoom() {
             const playerName = $('onlineName').value.trim();
             if (!playerName) return toast('Vul je naam in');
-            connect(() => socket.emit('createRoom', { playerName }));
+            clearSeat();
+            freshMatch();
+            suspendRejoin = true;
+            connect(() => {
+                socket.emit('createRoom', { playerName });
+                suspendRejoin = false;
+            });
         }
 
         function joinRoom() {
             const playerName = $('onlineName').value.trim();
             const code = $('roomInput').value.trim().toUpperCase();
             if (!playerName || !code) return toast('Vul je naam en de roomcode in');
-            connect(() => socket.emit('joinRoom', { roomId: code, playerName }));
+            clearSeat();
+            suspendRejoin = true;
+            connect(() => {
+                socket.emit('joinRoom', { roomId: code, playerName });
+                suspendRejoin = false;
+            });
         }
 
         function armClock() {
@@ -428,82 +944,448 @@
             }, 250);
         }
 
+        function layoutBox(node) {
+            if (!node) return null;
+            const rect = node.getBoundingClientRect();
+            const width = node.offsetWidth || rect.width;
+            const height = node.offsetHeight || rect.height;
+            if (!width || !height) return null;
+            return {
+                left: rect.left + rect.width / 2 - width / 2,
+                top: rect.top + rect.height / 2 - height / 2,
+                width,
+                height
+            };
+        }
+
+        function captureRects() {
+            const map = { cards: {} };
+            document.querySelectorAll('[data-card-id]').forEach((node) => {
+                map.cards[node.dataset.cardId] = layoutBox(node);
+            });
+            map.draw = layoutBox($('drawCard'));
+            map.discard = layoutBox($('discardCard')) || layoutBox($('discardPile'));
+            map.opp = layoutBox($('oppHand'));
+            return map;
+        }
+
         function render() {
             if (!view) return;
-            const game = $('game');
-            game.replaceChildren();
-            game.appendChild(renderTop());
-            game.appendChild(renderStatus());
-            game.appendChild(renderBoard());
-            const actions = renderActions();
-            if (actions.childNodes.length) game.appendChild(actions);
-            game.appendChild(renderHand());
-            game.appendChild(renderRoute());
-            game.appendChild(renderLog());
+            if (!handCovered && view.phase !== 'play') {
+                view.hand.forEach((card) => revealed.add(card.id));
+            }
+            const rects = captureRects();
+            const previous = prevView;
+            paint();
+            if (previous && previous !== view) animateFrom(previous, view, rects);
+            prevView = view;
             renderModal();
         }
 
-        function renderTop() {
-            const bar = el('div', 'topbar');
-            view.players.forEach((someone) => {
-                const active = someone.id === view.currentPlayer && view.phase !== 'gameover';
-                const card = el('div', 'who' + (active ? ' active' : ''));
-                card.appendChild(el('strong', null, (someone.isYou ? 'Jij: ' : '') + someone.name));
-                card.appendChild(el('div', null, someone.score + ' punten · ' + someone.handCount + ' kaarten'));
-                bar.appendChild(card);
-            });
-            const piles = el('div', 'piles');
-            const draw = el('div', 'pile');
-            draw.appendChild(el('b', null, String(view.drawCount)));
-            draw.appendChild(el('span', null, 'trek'));
+        function paint() {
+            const game = $('game');
+            game.replaceChildren();
+            const stage = el('div', 'stage');
+            stage.appendChild(renderTable());
+            stage.appendChild(renderBar());
+            stage.appendChild(renderHandZone());
+            game.appendChild(stage);
+        }
+
+        function renderTable() {
+            const table = el('div', 'table');
+            table.id = 'table';
+            const route = el('div', 'route');
+            const base = document.createElement('img');
+            base.src = BOARD + 'score-base.png';
+            base.alt = 'Safari Route';
+            const p2 = document.createElement('img');
+            p2.className = 'layer-p2';
+            p2.src = BOARD + 'p2-' + clampScore(view.players[1] && view.players[1].score) + '.png';
+            p2.alt = 'Speler 2 op de Safari Route';
+            const p1 = document.createElement('img');
+            p1.className = 'layer-p1';
+            p1.src = BOARD + 'p1-' + clampScore(view.players[0] && view.players[0].score) + '.png';
+            p1.alt = 'Speler 1 op de Safari Route';
+            route.appendChild(base);
+            route.appendChild(p2);
+            route.appendChild(p1);
+            table.appendChild(route);
+
             const discard = el('button', 'pile');
+            discard.id = 'discardPile';
             discard.type = 'button';
-            discard.appendChild(el('b', null, String(view.discardCount)));
-            discard.appendChild(el('span', null, 'afleg'));
+            discard.title = 'Weglegstapel';
+            if (view.discardTop) {
+                const img = document.createElement('img');
+                img.id = 'discardCard';
+                img.className = 'pile-card';
+                img.src = cardSrc(view.discardTop);
+                img.alt = 'Weglegstapel';
+                discard.appendChild(img);
+            }
             discard.addEventListener('click', () => {
                 discardOpen = !discardOpen;
-                render();
+                panel = discardOpen ? 'discard' : null;
+                renderModal();
             });
-            piles.appendChild(draw);
-            piles.appendChild(discard);
-            if (roomId && mode === 'online') piles.appendChild(el('div', 'pile', roomId));
-            bar.appendChild(piles);
+            table.appendChild(discard);
+
+            const draw = el('button', 'pile' + (pendingCards().length && !handCovered ? ' need' : ''));
+            draw.id = 'drawPile';
+            draw.type = 'button';
+            draw.title = 'Trekstapel';
+            const back = document.createElement('img');
+            back.id = 'drawCard';
+            back.className = 'pile-card';
+            back.src = 'cards/55.png';
+            back.alt = 'Trekstapel';
+            draw.appendChild(back);
+            draw.appendChild(el('span', 'count-badge', String(view.drawCount)));
+            draw.addEventListener('click', onDraw);
+            table.appendChild(draw);
+
+            view.areas.forEach((area) => {
+                const col = COLS[area.id];
+                const legal = isLegal(area);
+                [2, 1].forEach((pos) => {
+                    const slot = el('div', 'slot blue');
+                    slot.style.left = col.blue + '%';
+                    slot.style.top = BLUE_TOPS[pos] + '%';
+                    slot.dataset.area = String(area.id);
+                    slot.dataset.blue = String(pos);
+                    slot.style.zIndex = String(pos === 1 ? 8 : 7);
+                    const card = area.blues[pos - 1];
+                    if (!card) {
+                        slot.appendChild(el('div', 'caption', 'Speciale kaart ' + pos));
+                    } else {
+                        fillSlot(slot, card);
+                    }
+                    if (legal && isBlueCard(selectedCard())) {
+                        slot.classList.add('legal-area');
+                        if (area.blues.length + 1 === pos) slot.classList.add('legal');
+                    }
+                    slot.addEventListener('click', () => playOn(area.id));
+                    table.appendChild(slot);
+                });
+                const stacked = stackCards(area);
+                for (let pos = 7; pos >= 1; pos--) {
+                    const slot = el('div', 'slot yellow');
+                    slot.style.left = col.yellow + '%';
+                    slot.style.top = YELLOW_TOPS[7 - pos] + '%';
+                    slot.style.zIndex = String(48 - pos);
+                    slot.dataset.area = String(area.id);
+                    const playedIndex = stacked.length - pos;
+                    const played = playedIndex >= 0 ? stacked[playedIndex] : null;
+                    if (pos >= 6 && !played) {
+                        slot.classList.add('giraffe-slot');
+                        const giraffe = document.createElement('img');
+                        giraffe.className = 'giraffe';
+                        giraffe.src = BOARD + 'giraffe.png';
+                        giraffe.alt = '';
+                        slot.appendChild(giraffe);
+                    }
+                    if (!played) {
+                        slot.dataset.pos = String(pos);
+                        slot.appendChild(el('div', 'mark', String(pos)));
+                    } else {
+                        fillSlot(slot, played);
+                        if (played === stacked[stacked.length - 1]) slot.dataset.pos = String(area.count);
+                    }
+                    if (legal && selectedCard() && !isBlueCard(selectedCard())) {
+                        slot.classList.add('legal-area');
+                        if (area.count + 1 === pos) slot.classList.add('legal');
+                    }
+                    slot.addEventListener('click', () => playOn(area.id));
+                    table.appendChild(slot);
+                }
+            });
+
+            if (view.phase === 'scoring' && view.scoring) {
+                table.appendChild(renderExhibit());
+                table.appendChild(renderScoreBanner());
+            }
+            return table;
+        }
+
+        function clampScore(score) {
+            const n = Math.max(0, Math.min(10, score || 0));
+            return String(n);
+        }
+
+        function stackCards(area) {
+            if (area.row && area.row.length) return area.row.slice();
+            if (!area.top || !area.count) return [];
+            const cards = [];
+            for (let i = 0; i < area.count - 1; i++) {
+                cards.push({
+                    id: 'buried-' + area.id + '-' + i,
+                    hidden: true,
+                    type: 'back',
+                    label: 'Gedekte kaart'
+                });
+            }
+            cards.push(area.top);
+            return cards;
+        }
+
+        function fillSlot(slot, card) {
+            const img = document.createElement('img');
+            img.className = 'face';
+            img.src = cardSrc(card);
+            img.alt = card.label || 'Kaart';
+            img.draggable = false;
+            slot.appendChild(img);
+            slot.dataset.cardId = card.id;
+            if (card.faceDown && !card.hidden && cardSrc(card) !== 'cards/55.png') {
+                slot.appendChild(el('span', 'gedekt', 'Gedekt'));
+            }
+        }
+
+        function selectedCard() {
+            if (!view || !selectedId) return null;
+            return view.hand.find((card) => card.id === selectedId) || null;
+        }
+
+        function isBlueCard(card) {
+            return !!(card && (card.color === 'blue' || card.type === 'special'));
+        }
+
+        function isLegal(area) {
+            if (handCovered || !view.yourTurn || view.phase !== 'play') return false;
+            if (pendingCards().length) return false;
+            const card = selectedCard();
+            if (!card) return false;
+            if (view.turn.areaId != null && view.turn.areaId !== area.id) return false;
+            if (isBlueCard(card)) {
+                if (view.turn.yellowsPlayed > 0 || view.turn.bluesPlayed >= 2) return false;
+                if (area.blues.length >= 2) return false;
+                return true;
+            }
+            if (area.count >= area.limit) return false;
+            if (view.turn.yellowsPlayed >= view.turn.yellowMax) return false;
+            return true;
+        }
+
+        function renderExhibit() {
+            const scoring = view.scoring;
+            const area = view.areas[scoring.areaId];
+            const cards = (area.row || []).concat(area.blues || []);
+            const wrap = el('div', 'exhibit ' + (scoring.success ? 'win' : 'miss'));
+            const mid = (cards.length - 1) / 2;
+            cards.forEach((card, index) => {
+                const holder = el('div', 'show-wrap');
+                const width = Math.min(18, 94 / Math.max(cards.length, 1));
+                holder.style.setProperty('--w', width + '%');
+                holder.style.setProperty('--tilt', ((index - mid) * 3.2) + 'deg');
+                const show = el('div', 'showcard' + (incoming.has(card.id) ? ' incoming' : ''));
+                show.dataset.cardId = card.id;
+                const img = document.createElement('img');
+                img.src = cardSrc(card);
+                img.alt = card.label || 'Kaart';
+                show.appendChild(img);
+                holder.appendChild(show);
+                wrap.appendChild(holder);
+            });
+            return wrap;
+        }
+
+        function renderScoreBanner() {
+            const scoring = view.scoring;
+            const banner = el('div', 'score-banner');
+            const title = el('div');
+            const strong = el('strong', null, scoring.success ? 'Big Five compleet' : 'Geen volledige Big Five');
+            title.appendChild(strong);
+            const plus = el('span', 'points-plus ' + (scoring.success ? 'win' : 'miss'), '+' + scoring.points);
+            title.appendChild(plus);
+            banner.appendChild(title);
+            banner.appendChild(el('p', null, scoring.receiverName + ' krijgt ' + scoring.points + ' punten. ' + scoring.summary));
+            if (mode === 'local') banner.appendChild(el('p', null, 'Laat deze rij aan beide spelers zien.'));
+            if (view.winner != null) banner.appendChild(el('p', null, view.players[view.winner].name + ' staat op 10 en wint na deze telling.'));
+            if (view.yourTurn && !handCovered) {
+                const done = el('button', null, 'Doorgaan');
+                done.type = 'button';
+                done.addEventListener('click', () => submit({ type: 'scoring-done' }));
+                banner.appendChild(done);
+            } else if (!handCovered) {
+                const waiting = view.players.find((someone) => someone.id === view.currentPlayer);
+                banner.appendChild(el('p', null, 'Wacht tot ' + (waiting ? waiting.name : 'de andere speler') + ' doorgaat.'));
+            }
+            return banner;
+        }
+
+        function renderBar() {
+            const bar = el('div', 'bar');
+            const opponent = view.players.find((someone) => !someone.isYou) || view.players[1];
+            const opp = el('div', 'opp');
+            opp.id = 'oppHand';
+            opp.appendChild(el('b', null, opponent ? opponent.name : 'Tegenstander'));
+            const backs = el('div', 'opp-backs');
+            const count = opponent ? opponent.handCount : 0;
+            for (let i = 0; i < count; i++) {
+                const img = document.createElement('img');
+                img.src = 'cards/55.png';
+                img.alt = '';
+                backs.appendChild(img);
+            }
+            opp.appendChild(backs);
+            bar.appendChild(opp);
+
+            const status = el('div', 'status-line');
+            const pending = pendingCards().length;
+            if (handCovered) {
+                const current = view.players[view.currentPlayer];
+                status.textContent = 'Beurt van ' + (current ? current.name : 'de volgende speler');
+            } else if (pending && view.phase === 'play') {
+                status.textContent = 'Vul aan naar 8 kaarten — klik op de trekstapel';
+            } else {
+                status.textContent = view.status;
+            }
+            if (awayText) status.appendChild(el('span', 'sub', awayText));
+            else if (mode === 'online' && roomId) status.appendChild(el('span', 'sub', 'Room ' + roomId));
+            bar.appendChild(status);
+
+            if (!handCovered && pending && view.phase === 'play') {
+                const all = el('button', null, 'Alles aanvullen');
+                all.type = 'button';
+                all.addEventListener('click', () => revealSome(pendingCards().length));
+                bar.appendChild(all);
+            }
+            if (!handCovered && view.canEndTurn && !pending) {
+                const end = el('button', null, 'Beurt beëindigen');
+                end.type = 'button';
+                end.addEventListener('click', () => submit({ type: 'end-turn' }));
+                bar.appendChild(end);
+            }
+            if (!handCovered && view.phase === 'ijsbeer' && view.yourTurn) {
+                const dump = el('button', null, picked.size ? ('Leg ' + picked.size + ' kaart(en) af') : 'Geen kaarten afleggen');
+                dump.type = 'button';
+                dump.addEventListener('click', () => submit({ type: 'ijsbeer-discard', cardIds: Array.from(picked) }));
+                bar.appendChild(dump);
+            }
+            if (!handCovered && view.phase === 'aasgier-return' && view.yourTurn) {
+                const give = el('button', null, 'Geef ' + view.aasgierReturnCount + ' kaarten terug');
+                give.type = 'button';
+                give.disabled = picked.size !== view.aasgierReturnCount;
+                give.addEventListener('click', () => submit({ type: 'aasgier-return', cardIds: Array.from(picked) }));
+                bar.appendChild(give);
+            }
+            const logBtn = el('button', 'secondary', 'Verloop');
+            logBtn.type = 'button';
+            logBtn.addEventListener('click', () => {
+                panel = panel === 'log' ? null : 'log';
+                discardOpen = false;
+                renderModal();
+            });
+            const rulesBtn = el('button', 'secondary', 'Regels');
+            rulesBtn.type = 'button';
+            rulesBtn.addEventListener('click', () => {
+                panel = panel === 'rules' ? null : 'rules';
+                discardOpen = false;
+                renderModal();
+            });
+            bar.appendChild(logBtn);
+            bar.appendChild(rulesBtn);
             return bar;
         }
 
-        function renderStatus() {
-            const status = el('div', 'status' + (view.yourTurn ? '' : ' wait'), view.status);
-            return status;
+        function renderHandZone() {
+            const zone = el('div', 'hand-zone');
+            const fan = el('div', 'fan');
+            if (!handCovered) {
+                const cards = view.hand.filter((card) => revealed.has(card.id));
+                cards.forEach((card, index) => {
+                    const node = fanCard(card, index, cards.length);
+                    if (incoming.has(card.id)) node.classList.add('incoming');
+                    const marked = (view.phase === 'play' && selectedId === card.id) || picked.has(card.id);
+                    if (marked) node.classList.add('selected');
+                    node.addEventListener('click', () => onHand(card));
+                    fan.appendChild(node);
+                });
+            }
+            zone.appendChild(fan);
+            if (handCovered) {
+                const current = view.players[view.currentPlayer];
+                const cover = el('div', 'privacy');
+                cover.appendChild(el('h2', null, 'Beurt van ' + (current ? current.name : 'de speler')));
+                cover.appendChild(el('p', null, 'Geef het scherm door. De hand blijft verborgen tot de juiste speler verdergaat.'));
+                const button = el('button', null, 'Ik ben ' + (current ? current.name : 'aan de beurt'));
+                button.type = 'button';
+                button.addEventListener('click', uncover);
+                cover.appendChild(button);
+                zone.appendChild(cover);
+            }
+            return zone;
         }
 
-        function renderBoard() {
-            const board = el('div', 'board');
-            view.areas.forEach((area) => {
-                const section = el('section', 'area');
-                if (view.turn.areaId === area.id) section.classList.add('mine');
-                if (view.turn.areaId != null && view.turn.areaId !== area.id) section.classList.add('dim');
-                const giraffe = area.blues.some((card) => card.special === 'GIRAFFE');
-                section.appendChild(el('h3', null, 'Speelvlak ' + (area.id + 1) + ' · ' + area.count + '/' + area.limit + (giraffe ? ' · giraffe' : '')));
-                const slots = el('div', 'slots');
-                for (let i = 0; i < 2; i++) {
-                    if (area.blues[i]) slots.appendChild(makeCard(area.blues[i], 'tiny'));
-                    else slots.appendChild(el('div', 'slot', 'Blauw'));
-                }
-                section.appendChild(slots);
-                const stack = el('div', 'stack');
-                if (area.top) stack.appendChild(makeCard(area.top, 'mini'));
-                else stack.appendChild(el('div', 'empty-stack', 'Gele rij'));
-                const place = area.count === 0 ? 'Nog geen gele kaart' : ('Positie ' + area.count + ' van ' + area.limit + '. Eerdere kaarten liggen gedekt.');
-                stack.appendChild(el('p', null, place));
-                section.appendChild(stack);
-                section.addEventListener('click', () => playOn(area.id));
-                board.appendChild(section);
+        function fanCard(card, index, total) {
+            const mid = (total - 1) / 2;
+            const t = index - mid;
+            const gap = total <= 1 ? 0 : Math.min(150, 1160 / Math.max(total, 1));
+            const node = el('button', 'fan-card');
+            node.type = 'button';
+            node.dataset.cardId = card.id;
+            node.dataset.label = card.label || 'Kaart';
+            node.style.setProperty('--dx', (t * gap) + 'px');
+            node.style.setProperty('--rot', (t * (total > 6 ? 4.4 : 6)) + 'deg');
+            node.style.setProperty('--dy', (-Math.pow(Math.abs(t), 1.12) * 9) + 'px');
+            node.style.setProperty('--z', String(10 + index));
+            const img = document.createElement('img');
+            img.src = cardSrc(card);
+            img.alt = card.label || 'Kaart';
+            img.draggable = false;
+            node.appendChild(img);
+            return node;
+        }
+
+        function onDraw() {
+            if (handCovered) return;
+            const pending = pendingCards();
+            if (!pending.length) {
+                toast('Je hand is al aangevuld.');
+                return;
+            }
+            revealSome(1);
+        }
+
+        function revealSome(count) {
+            const batch = pendingCards().slice(0, count);
+            if (!batch.length || animLock) return;
+            animLock = true;
+            const from = layoutBox($('drawCard'));
+            batch.forEach((card) => {
+                revealed.add(card.id);
+                incoming.add(card.id);
             });
-            return board;
+            render();
+            let left = batch.length;
+            batch.forEach((card, index) => {
+                const node = document.querySelector('[data-card-id="' + CSS.escape(card.id) + '"]');
+                const to = node ? layoutBox(node) : from;
+                const start = () => fly(from, to, cardSrc(card), {
+                    flip: true,
+                    startRot: -90,
+                    onDone: () => {
+                        incoming.delete(card.id);
+                        const now = document.querySelector('[data-card-id="' + CSS.escape(card.id) + '"]');
+                        if (now) now.classList.remove('incoming');
+                        left -= 1;
+                        if (left <= 0) animLock = false;
+                    }
+                });
+                if (reduceMotion()) start();
+                else setTimeout(start, index * 140);
+            });
         }
 
         function playOn(areaId) {
+            if (animLock) return;
             if (!view.yourTurn || view.phase !== 'play') return;
+            if (handCovered) return;
+            if (pendingCards().length) {
+                toast('Vul eerst aan naar 8 kaarten.');
+                return;
+            }
             if (!selectedId) {
                 toast('Selecteer eerst een kaart uit je hand.');
                 return;
@@ -511,55 +1393,13 @@
             submit({ type: 'play-card', cardId: selectedId, areaId });
         }
 
-        function renderActions() {
-            const bar = el('div', 'actions');
-            if (view.canEndTurn) {
-                const end = el('button', null, 'Beurt beëindigen');
-                end.type = 'button';
-                end.addEventListener('click', () => submit({ type: 'end-turn' }));
-                bar.appendChild(end);
-            }
-            if (view.phase === 'ijsbeer' && view.yourTurn) {
-                const dump = el('button', null, picked.size ? ('Leg ' + picked.size + ' kaart(en) af') : 'Geen kaarten afleggen');
-                dump.type = 'button';
-                dump.addEventListener('click', () => submit({ type: 'ijsbeer-discard', cardIds: Array.from(picked) }));
-                bar.appendChild(dump);
-            }
-            if (view.phase === 'aasgier-return' && view.yourTurn) {
-                const give = el('button', null, 'Geef ' + view.aasgierReturnCount + ' kaarten terug');
-                give.type = 'button';
-                give.disabled = picked.size !== view.aasgierReturnCount;
-                give.addEventListener('click', () => submit({ type: 'aasgier-return', cardIds: Array.from(picked) }));
-                bar.appendChild(give);
-            }
-            if (discardOpen) {
-                const panel = el('div', 'fan');
-                const cards = view.discard.slice().reverse();
-                if (!cards.length) panel.appendChild(el('p', null, 'De aflegstapel is nog leeg.'));
-                cards.forEach((card) => panel.appendChild(makeCard(card, 'tiny')));
-                bar.appendChild(panel);
-            }
-            return bar;
-        }
-
-        function renderHand() {
-            const wrap = el('section', 'hand-wrap');
-            wrap.appendChild(el('h2', null, 'Jouw hand'));
-            const hand = el('div', 'hand');
-            view.hand.forEach((card) => {
-                const node = makeCard(card, '');
-                const key = card.id;
-                const marked = (view.phase === 'play' && selectedId === key) || picked.has(key);
-                if (marked) node.classList.add('selected');
-                node.addEventListener('click', () => onHand(card));
-                hand.appendChild(node);
-            });
-            wrap.appendChild(hand);
-            return wrap;
-        }
-
         function onHand(card) {
+            if (animLock || handCovered) return;
             if (!view.yourTurn) return toast('Het is niet jouw beurt.');
+            if (pendingCards().length && view.phase === 'play') {
+                toast('Vul eerst aan naar 8 kaarten.');
+                return;
+            }
             if (view.phase === 'play') {
                 selectedId = selectedId === card.id ? null : card.id;
                 render();
@@ -575,39 +1415,175 @@
             }
         }
 
-        function renderRoute() {
-            const wrap = el('section', 'route');
-            wrap.appendChild(el('h2', null, 'Safariroute naar 10'));
-            const lanes = el('div', 'lanes');
-            view.players.forEach((someone) => {
-                const lane = el('div', 'lane');
-                lane.appendChild(el('span', null, someone.name));
-                const steps = el('div', 'steps');
-                for (let i = 1; i <= 10; i++) {
-                    const step = el('div', 'step' + (someone.score >= i ? ' done' : '') + (someone.score === i ? ' current' : ''), String(i));
-                    steps.appendChild(step);
-                }
-                lane.appendChild(steps);
-                lanes.appendChild(lane);
-            });
-            wrap.appendChild(lanes);
-            return wrap;
+        function fly(from, to, src, opts) {
+            const options = opts || {};
+            if (reduceMotion() || !from || !to) {
+                if (options.onDone) options.onDone();
+                return;
+            }
+            const node = el('div', 'flyer' + (options.flip ? '' : ' show-front'));
+            node.style.left = from.left + 'px';
+            node.style.top = from.top + 'px';
+            node.style.width = from.width + 'px';
+            node.style.height = from.height + 'px';
+            const inner = el('div', 'flyer-inner');
+            const back = document.createElement('img');
+            back.className = 'face back';
+            back.src = options.flip && !options.toBack ? 'cards/55.png' : (options.toBack ? src : 'cards/55.png');
+            back.alt = '';
+            const front = document.createElement('img');
+            front.className = 'face front';
+            front.src = options.toBack ? 'cards/55.png' : src;
+            front.alt = '';
+            inner.appendChild(back);
+            inner.appendChild(front);
+            node.appendChild(inner);
+            document.body.appendChild(node);
+            const dx = to.left - from.left;
+            const dy = to.top - from.top;
+            const arc = options.arc === false ? -30 : -Math.min(170, Math.abs(dx) * 0.22 + 90);
+            const startRot = options.startRot || 0;
+            const motion = node.animate([
+                { transform: 'translate(0px, 0px) rotate(' + startRot + 'deg) scale(1)' },
+                { transform: 'translate(' + (dx * 0.52) + 'px, ' + (dy * 0.42 + arc) + 'px) rotate(8deg) scale(1.07)', offset: 0.46 },
+                { transform: 'translate(' + dx + 'px, ' + (dy - 12) + 'px) rotate(0deg) scale(1.04)', offset: 0.8 },
+                { transform: 'translate(' + dx + 'px, ' + (dy + 10) + 'px) rotate(0deg) scale(0.98)', offset: 0.92 },
+                { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(0deg) scale(1)' }
+            ], { duration: 450, easing: 'cubic-bezier(.22,.8,.28,1)', fill: 'forwards' });
+            if (options.flip || options.toBack) {
+                inner.animate([
+                    { transform: 'rotateY(0deg)' },
+                    { transform: 'rotateY(180deg)' }
+                ], { duration: 450, easing: 'linear', fill: 'forwards' });
+            }
+            motion.onfinish = () => {
+                node.remove();
+                if (options.onDone) options.onDone();
+            };
         }
 
-        function renderLog() {
-            const wrap = el('section', 'log');
-            wrap.appendChild(el('h2', null, 'Wat er gebeurde'));
-            const list = document.createElement('ol');
-            view.log.forEach((line) => list.appendChild(el('li', null, line)));
-            if (!view.log.length) list.appendChild(el('li', null, 'De safari begint.'));
-            wrap.appendChild(list);
-            return wrap;
+        function burst(target, card) {
+            if (!target || reduceMotion()) return;
+            const name = fxName(card);
+            if (!name) return;
+            target.classList.add('fx-' + name);
+            if (name === 'olifant' || name === 'buffel') {
+                [-28, 10, 34].forEach((puff) => {
+                    const dust = el('i', 'dust');
+                    dust.style.setProperty('--puff', puff + 'px');
+                    dust.style.left = (40 + puff) + 'px';
+                    target.appendChild(dust);
+                });
+            }
+            if (name === 'olifant') {
+                const table = $('table');
+                if (table) {
+                    table.classList.add('shake');
+                    setTimeout(() => table.classList.remove('shake'), 460);
+                }
+            }
+            if (name === 'neushoorn') {
+                [18, 46, 74].forEach((top) => {
+                    const line = el('i', 'speed');
+                    line.style.top = top + '%';
+                    target.appendChild(line);
+                });
+            }
+            if (name === 'giraffe') {
+                document.querySelectorAll('.giraffe-slot').forEach((slot) => {
+                    if (slot.dataset.area === target.dataset.area) slot.classList.add('giraffe-glow');
+                });
+            }
+            if (name === 'krokodil') {
+                const flash = document.createElement('img');
+                flash.className = 'backflash';
+                flash.src = 'cards/55.png';
+                flash.alt = '';
+                target.appendChild(flash);
+            }
+            setTimeout(() => {
+                target.classList.remove('fx-' + name);
+                target.querySelectorAll('.dust, .speed, .backflash').forEach((node) => node.remove());
+                document.querySelectorAll('.giraffe-glow').forEach((slot) => slot.classList.remove('giraffe-glow'));
+            }, 880);
+        }
+
+        function animateFrom(previous, next, rects) {
+            if (reduceMotion()) return;
+            if (previous.phase !== 'scoring' && next.phase === 'scoring' && next.scoring) {
+                const area = next.areas[next.scoring.areaId];
+                const last = area && area.row ? area.row[area.row.length - 1] : null;
+                if (last) {
+                    const node = document.querySelector('.exhibit [data-card-id="' + CSS.escape(last.id) + '"]');
+                    const from = rects.cards[last.id] || rects.opp || rects.draw;
+                    if (node && from) {
+                        node.classList.add('incoming');
+                        fly(from, layoutBox(node), cardSrc(last), {
+                            arc: true,
+                            toBack: !!last.faceDown,
+                            onDone: () => {
+                                node.classList.remove('incoming');
+                                burst(node, last);
+                            }
+                        });
+                    }
+                }
+                document.querySelectorAll('.exhibit .showcard').forEach((node) => node.classList.add('fx-spotter'));
+                return;
+            }
+            if (previous.phase === 'scoring' && next.phase !== 'scoring' && previous.scoring) {
+                const area = previous.areas[previous.scoring.areaId];
+                const cards = ((area && area.row) || []).concat((area && area.blues) || []);
+                const to = layoutBox($('discardCard')) || layoutBox($('discardPile')) || rects.discard;
+                cards.forEach((card, index) => {
+                    const from = rects.cards[card.id] || rects.discard;
+                    setTimeout(() => fly(from, to, cardSrc(card), { arc: true }), index * 60);
+                });
+            }
+            next.areas.forEach((area, index) => {
+                const was = previous.areas[index];
+                if (!was) return;
+                if (area.blues.length > was.blues.length) {
+                    const card = area.blues[area.blues.length - 1];
+                    launchToSlot(card, '.slot[data-area="' + area.id + '"][data-blue="' + area.blues.length + '"]', rects, false);
+                }
+                if (area.count > was.count && area.top && next.phase !== 'scoring') {
+                    launchToSlot(area.top, '.slot[data-area="' + area.id + '"][data-pos="' + area.count + '"]', rects, true);
+                }
+            });
+            if (previous.phase !== 'spotter' && next.phase === 'spotter' && next.spotter) {
+                document.querySelectorAll('.slot[data-area="' + next.spotter.areaId + '"]').forEach((slot) => {
+                    slot.classList.add('fx-spotter');
+                    setTimeout(() => slot.classList.remove('fx-spotter'), 820);
+                });
+            }
+        }
+
+        function launchToSlot(card, selector, rects, arc) {
+            const target = document.querySelector(selector);
+            if (!target || !card) return;
+            const from = rects.cards[card.id] || rects.opp || rects.draw;
+            const face = target.querySelector('img.face');
+            if (face) face.style.opacity = '0';
+            fly(from, layoutBox(target), cardSrc(card.hidden ? { hidden: true } : card), {
+                arc: arc,
+                flip: false,
+                toBack: !!(card.hidden || card.faceDown || card.type === 'back'),
+                onDone: () => {
+                    if (face) face.style.opacity = '';
+                    burst(target, card);
+                }
+            });
         }
 
         function renderModal() {
             const modal = $('modal');
             modal.replaceChildren();
-            if (view.phase === 'spotter' && view.yourTurn) {
+            if (!view) {
+                hide('modal');
+                return;
+            }
+            if (view.phase === 'spotter' && view.yourTurn && !handCovered) {
                 show('modal');
                 const box = el('div', 'modal');
                 box.appendChild(el('h2', null, 'Big Five Spotter'));
@@ -617,12 +1593,17 @@
                 line.appendChild(strong);
                 line.appendChild(document.createTextNode(' seconden.'));
                 box.appendChild(line);
-                const fan = el('div', 'fan');
+                const fan = el('div', 'modal-fan');
                 const area = view.areas[view.spotter.areaId];
                 (area.row || []).forEach((card) => {
                     const wrap = el('div');
                     wrap.appendChild(el('div', null, 'Positie ' + card.position));
-                    wrap.appendChild(makeCard(card, 'mini'));
+                    const mini = el('div', 'mini fx-spotter');
+                    const img = document.createElement('img');
+                    img.src = cardSrc(card);
+                    img.alt = card.label || 'Kaart';
+                    mini.appendChild(img);
+                    wrap.appendChild(mini);
                     fan.appendChild(wrap);
                 });
                 if (!area.row || !area.row.length) fan.appendChild(el('p', null, 'Er ligt nog geen gele kaart.'));
@@ -634,14 +1615,19 @@
                 modal.appendChild(box);
                 return;
             }
-            if (view.phase === 'aasgier-steal' && view.yourTurn) {
+            if (view.phase === 'aasgier-steal' && view.yourTurn && !handCovered) {
                 show('modal');
                 const box = el('div', 'modal');
                 box.appendChild(el('h2', null, 'Aasgier'));
                 box.appendChild(el('p', null, 'Kies 2 gesloten kaarten. Je ziet niet wat het is.'));
-                const fan = el('div', 'fan');
+                const fan = el('div', 'modal-fan');
                 view.opponentChoices.forEach((choice) => {
-                    const back = makeCard({ hidden: true, label: 'Kaart van de tegenstander' }, 'mini');
+                    const back = el('button', 'mini');
+                    back.type = 'button';
+                    const img = document.createElement('img');
+                    img.src = 'cards/55.png';
+                    img.alt = 'Kaart van de tegenstander';
+                    back.appendChild(img);
                     if (picked.has(choice.index)) back.classList.add('selected');
                     back.addEventListener('click', () => {
                         if (picked.has(choice.index)) picked.delete(choice.index);
@@ -660,36 +1646,6 @@
                 modal.appendChild(box);
                 return;
             }
-            if (view.phase === 'scoring') {
-                show('modal');
-                const box = el('div', 'modal');
-                box.appendChild(el('h2', null, view.scoring.success ? 'Big Five compleet' : 'Geen volledige Big Five'));
-                box.appendChild(el('p', null, view.scoring.receiverName + ' krijgt ' + view.scoring.points + ' punten.'));
-                box.appendChild(el('p', null, view.scoring.summary));
-                if (mode === 'local') box.appendChild(el('p', null, 'Laat deze rij aan beide spelers zien.'));
-                const fan = el('div', 'fan');
-                const area = view.areas[view.scoring.areaId];
-                (area.row || []).forEach((card) => {
-                    const wrap = el('div');
-                    wrap.appendChild(el('div', null, String(card.position)));
-                    wrap.appendChild(makeCard(card, 'mini'));
-                    fan.appendChild(wrap);
-                });
-                area.blues.forEach((card) => fan.appendChild(makeCard(card, 'mini')));
-                box.appendChild(fan);
-                if (view.winner != null) box.appendChild(el('p', null, view.players[view.winner].name + ' staat op 10 en wint na deze telling.'));
-                if (view.yourTurn) {
-                    const done = el('button', null, 'Doorgaan');
-                    done.type = 'button';
-                    done.addEventListener('click', () => submit({ type: 'scoring-done' }));
-                    box.appendChild(done);
-                } else {
-                    const waiting = view.players.find((someone) => someone.id === view.currentPlayer);
-                    box.appendChild(el('p', null, 'Wacht tot ' + (waiting ? waiting.name : 'de andere speler') + ' doorgaat.'));
-                }
-                modal.appendChild(box);
-                return;
-            }
             if (view.phase === 'gameover') {
                 show('modal');
                 const box = el('div', 'modal');
@@ -703,13 +1659,62 @@
                 modal.appendChild(box);
                 return;
             }
+            if (panel === 'log') {
+                show('modal');
+                const box = el('div', 'modal');
+                box.appendChild(el('h2', null, 'Verloop'));
+                const list = document.createElement('ol');
+                view.log.forEach((line) => list.appendChild(el('li', null, line)));
+                if (!view.log.length) list.appendChild(el('li', null, 'De safari begint.'));
+                box.appendChild(list);
+                const close = el('button', 'secondary', 'Sluiten');
+                close.type = 'button';
+                close.addEventListener('click', () => { panel = null; renderModal(); });
+                box.appendChild(close);
+                modal.appendChild(box);
+                return;
+            }
+            if (panel === 'rules') {
+                show('modal');
+                const box = el('div', 'modal');
+                box.appendChild(el('h2', null, 'Spelregels'));
+                box.appendChild($('rulesList').cloneNode(true));
+                const close = el('button', 'secondary', 'Sluiten');
+                close.type = 'button';
+                close.addEventListener('click', () => { panel = null; renderModal(); });
+                box.appendChild(close);
+                modal.appendChild(box);
+                return;
+            }
+            if (panel === 'discard') {
+                show('modal');
+                const box = el('div', 'modal');
+                box.appendChild(el('h2', null, 'Weglegstapel'));
+                const fan = el('div', 'modal-fan');
+                const cards = view.discard.slice().reverse();
+                if (!cards.length) fan.appendChild(el('p', null, 'De weglegstapel is nog leeg.'));
+                cards.forEach((card) => {
+                    const mini = el('div', 'mini');
+                    const img = document.createElement('img');
+                    img.src = cardSrc(card);
+                    img.alt = card.label || 'Kaart';
+                    mini.appendChild(img);
+                    fan.appendChild(mini);
+                });
+                box.appendChild(fan);
+                const close = el('button', 'secondary', 'Sluiten');
+                close.type = 'button';
+                close.addEventListener('click', () => { panel = null; discardOpen = false; renderModal(); });
+                box.appendChild(close);
+                modal.appendChild(box);
+                return;
+            }
             hide('modal');
         }
 
         $('localBtn').addEventListener('click', startLocal);
         $('createBtn').addEventListener('click', createRoom);
         $('joinBtn').addEventListener('click', joinRoom);
-        $('gateBtn').addEventListener('click', confirmGate);
         $('copyBtn').addEventListener('click', async () => {
             try {
                 await navigator.clipboard.writeText(roomId || '');
@@ -724,6 +1729,7 @@
         $('roomInput').addEventListener('keydown', (event) => {
             if (event.key === 'Enter') joinRoom();
         });
+        if (seat && seat.roomId && seat.token) connect(() => {});
     </script>
 </body>
 </html>

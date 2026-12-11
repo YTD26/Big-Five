@@ -26,6 +26,7 @@ jobs:
         run: |
           mkdir -p _site/cards
           cp public/index.html public/engine.js _site/
+          cp -a public/assets _site/assets
           cp "big five/"*.png _site/cards/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
