@@ -4,7 +4,8 @@
   "description": "Multiplayer Big Five Safari kaartspel",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/engine.test.js"
   },
   "keywords": ["game", "socketio", "multiplayer"],
   "author": "Jouw Naam",

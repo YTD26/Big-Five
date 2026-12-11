@@ -1,238 +1,125 @@
 const express = require('express');
-const app = express();
-const http = require('http').createServer(app);
-const io = require('socket.io')(http, {
-    cors: {
-        origin: "*",
-        methods: ["GET", "POST"]
-    }
-});
+const http = require('http');
 const path = require('path');
+const { Server } = require('socket.io');
+const BigFive = require('./public/engine');
 
-app.use(express.static('public'));
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: { origin: '*', methods: ['GET', 'POST'] }
+});
 
-// Health check voor Render
+const cardsDir = path.join(__dirname, 'big five');
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/cards', express.static(cardsDir));
+app.use('/big five', express.static(cardsDir));
+
 app.get('/health', (req, res) => {
     res.status(200).send('OK');
 });
 
-// Game rooms storage
-const gameRooms = new Map();
+const rooms = new Map();
 
-class GameRoom {
-    constructor(roomId) {
-        this.roomId = roomId;
-        this.players = [];
-        this.gameState = null;
-        this.currentTurn = 0;
-    }
-
-    addPlayer(socketId, playerName) {
-        if (this.players.length < 2) {
-            this.players.push({ socketId, playerName, playerId: this.players.length });
-            return true;
-        }
-        return false;
-    }
-
-    removePlayer(socketId) {
-        this.players = this.players.filter(p => p.socketId !== socketId);
-    }
-
-    isFull() {
-        return this.players.length === 2;
-    }
-
-    initializeGame() {
-        const animals = ['BUFFEL', 'OLIFANT', 'LUIPAARD', 'LEEUW', 'NEUSHOORN'];
-        let deck = [];
-        
-        // 35 Big Five cards (7x5)
-        animals.forEach(animal => {
-            for (let i = 0; i < 7; i++) {
-                deck.push({ type: 'bigfive', animal, color: 'yellow', id: `bf-${animal}-${i}` });
-            }
-        });
-
-        // 5 combination cards
-        const combinations = [
-            { animals: ['LUIPAARD', 'BUFFEL'] },
-            { animals: ['BUFFEL', 'NEUSHOORN'] },
-            { animals: ['LEEUW', 'LUIPAARD'] },
-            { animals: ['LEEUW', 'OLIFANT'] },
-            { animals: ['OLIFANT', 'NEUSHOORN'] }
-        ];
-        combinations.forEach((combo, i) => {
-            deck.push({ type: 'combination', animals: combo.animals, id: `combo-${i}` });
-        });
-
-        // 14 special cards (7x2)
-        const specials = ['GIRAFFE', 'BIG_FIVE_SPOTTER', 'IJSBEER', 'ZEBRA', 'AASGIER', 'KAMELEON', 'KROKODIL'];
-        specials.forEach(special => {
-            for (let i = 0; i < 2; i++) {
-                deck.push({ type: 'special', special, color: 'blue', id: `sp-${special}-${i}` });
-            }
-        });
-
-        // Shuffle
-        for (let i = deck.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [deck[i], deck[j]] = [deck[j], deck[i]];
-        }
-
-        this.gameState = {
-            deck: deck,
-            players: this.players.map((p, idx) => ({
-                id: idx,
-                socketId: p.socketId,
-                name: p.playerName,
-                hand: [],
-                personalStack: deck.splice(0, 8),
-                discardPile: [],
-                score: 0,
-                position: 0
-            })),
-            playAreas: [
-                { id: 0, cards: [], maxSpecials: 2 },
-                { id: 1, cards: [], maxSpecials: 2 },
-                { id: 2, cards: [], maxSpecials: 2 }
-            ],
-            discardStack: [],
-            currentPlayer: 0,
-            turnPhase: 'play',
-            winner: null
-        };
-    }
-
- getGameStateForPlayer(playerId) {
-    // Return game state with hidden opponent stack
-    const state = JSON.parse(JSON.stringify(this.gameState));
-    state.players.forEach((p, idx) => {
-        if (idx !== playerId) {
-            // Toon kaart achterkant (55.png) voor tegenstander kaarten
-            p.personalStack = p.personalStack.map(() => ({ 
-                hidden: true, 
-                type: 'back',
-                id: 'card-back'
-            }));
-        }
-    });
-    return state;
+function sanitize(name) {
+    const clean = String(name || 'Speler').replace(/\s+/g, ' ').trim().slice(0, 24);
+    return clean || 'Speler';
 }
+
+function roomCode() {
+    return Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'A');
+}
+
+function broadcast(room) {
+    if (!room.game) return;
+    const now = Date.now();
+    BigFive.tick(room.game, now);
+    room.players.forEach((someone) => {
+        io.to(someone.socketId).emit('state', {
+            roomId: room.id,
+            view: BigFive.viewFor(room.game, someone.playerId, now)
+        });
+    });
+    armSpotter(room);
+}
+
+function armSpotter(room) {
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = null;
+    if (room.game && room.game.phase === 'spotter') {
+        const wait = Math.max(0, room.game.spotterUntil - Date.now()) + 50;
+        room.timer = setTimeout(() => broadcast(room), wait);
+    }
 }
 
 io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
-
     socket.on('createRoom', ({ playerName }) => {
-        const roomId = Math.random().toString(36).substr(2, 6).toUpperCase();
-        const room = new GameRoom(roomId);
-        room.addPlayer(socket.id, playerName);
-        gameRooms.set(roomId, room);
-        
-        socket.join(roomId);
-        socket.emit('roomCreated', { roomId, playerId: 0 });
-        console.log(`Room ${roomId} created by ${playerName}`);
+        const id = roomCode();
+        const room = {
+            id,
+            players: [{ socketId: socket.id, name: sanitize(playerName), playerId: 0 }],
+            game: null,
+            timer: null
+        };
+        rooms.set(id, room);
+        socket.join(id);
+        socket.emit('roomCreated', { roomId: id, playerId: 0 });
     });
 
     socket.on('joinRoom', ({ roomId, playerName }) => {
-        const room = gameRooms.get(roomId);
-        
+        const room = rooms.get(String(roomId || '').toUpperCase());
         if (!room) {
             socket.emit('error', { message: 'Room niet gevonden' });
             return;
         }
-
-        if (room.isFull()) {
+        if (room.players.length >= 2 || room.game) {
             socket.emit('error', { message: 'Room is vol' });
             return;
         }
-
-        const added = room.addPlayer(socket.id, playerName);
-        if (added) {
-            socket.join(roomId);
-            const playerId = room.players.length - 1;
-            socket.emit('roomJoined', { roomId, playerId });
-            
-            if (room.isFull()) {
-                room.initializeGame();
-                room.players.forEach((player, idx) => {
-                    io.to(player.socketId).emit('gameStarted', {
-                        gameState: room.getGameStateForPlayer(idx),
-                        yourPlayerId: idx
-                    });
-                });
-                console.log(`Game started in room ${roomId}`);
-            }
-        }
-    });
-
-    socket.on('playCard', ({ roomId, playerId, cardId, targetAreaId }) => {
-        const room = gameRooms.get(roomId);
-        if (!room || !room.gameState) return;
-
-        const player = room.gameState.players[playerId];
-        const cardIndex = player.personalStack.findIndex(c => c.id === cardId);
-        
-        if (cardIndex === -1 || room.gameState.currentPlayer !== playerId) {
-            socket.emit('error', { message: 'Ongeldige actie' });
+        if (room.players.some((someone) => someone.socketId === socket.id)) {
+            socket.emit('error', { message: 'Je zit al in deze room' });
             return;
         }
+        room.players.push({ socketId: socket.id, name: sanitize(playerName), playerId: 1 });
+        socket.join(room.id);
+        socket.emit('roomJoined', { roomId: room.id, playerId: 1 });
+        room.game = BigFive.createGame({
+            names: room.players.map((someone) => someone.name)
+        });
+        broadcast(room);
+    });
 
-        const card = player.personalStack[cardIndex];
-        const targetArea = room.gameState.playAreas.find(a => a.id === targetAreaId);
-
-        if (targetArea) {
-            targetArea.cards.push(card);
-            player.personalStack.splice(cardIndex, 1);
-
-            if (targetArea.cards.length === 5) {
-                const animals = targetArea.cards.map(c => c.animal || c.animals).flat();
-                const uniqueAnimals = [...new Set(animals)];
-                if (uniqueAnimals.length === 5) {
-                    player.score += 3;
-                    player.position += 3;
-                    targetArea.cards = [];
-                }
-            }
-
-            room.gameState.currentPlayer = (room.gameState.currentPlayer + 1) % 2;
-
-            if (player.personalStack.length === 0 || player.position >= 10) {
-                room.gameState.winner = playerId;
-            }
-
-            room.players.forEach((p, idx) => {
-                io.to(p.socketId).emit('gameStateUpdated', {
-                    gameState: room.getGameStateForPlayer(idx)
-                });
-            });
+    socket.on('action', ({ roomId, action }) => {
+        const room = rooms.get(roomId);
+        if (!room || !room.game) return;
+        const someone = room.players.find((player) => player.socketId === socket.id);
+        if (!someone) return;
+        const result = BigFive.applyAction(room.game, someone.playerId, action, Date.now());
+        if (!result.ok) {
+            socket.emit('error', { message: result.error });
+            return;
         }
+        broadcast(room);
     });
 
     socket.on('disconnect', () => {
-        console.log('User disconnected:', socket.id);
-        
-        gameRooms.forEach((room, roomId) => {
-            const playerIndex = room.players.findIndex(p => p.socketId === socket.id);
-            if (playerIndex !== -1) {
-                room.removePlayer(socket.id);
-                
-                room.players.forEach(p => {
-                    io.to(p.socketId).emit('playerDisconnected', {
+        Array.from(rooms.entries()).forEach(([id, room]) => {
+            const index = room.players.findIndex((player) => player.socketId === socket.id);
+            if (index === -1) return;
+            if (room.timer) clearTimeout(room.timer);
+            room.players.forEach((player) => {
+                if (player.socketId !== socket.id) {
+                    io.to(player.socketId).emit('playerDisconnected', {
                         message: 'Tegenstander heeft de verbinding verbroken'
                     });
-                });
-
-                if (room.players.length === 0) {
-                    gameRooms.delete(roomId);
                 }
-            }
+            });
+            rooms.delete(id);
         });
     });
 });
 
 const PORT = process.env.PORT || 3000;
-http.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server draait op poort ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+    console.log('Server draait op poort ' + PORT);
 });
